@@ -1,0 +1,18 @@
+[
+  {"id": "ambos", "nombre": "Ambos marcan", "mercado": "ambos", "minimo": 5, "condiciones": [
+    ["p.ambos", ">=", 60], ["local.sede.marca", ">=", 70], ["visita.sede.marca", ">=", 70]]},
+  {"id": "empate", "nombre": "Empate", "mercado": "X", "minimo": 5, "condiciones": [
+    ["p.diferencia", "<=", 10], ["p.mas25", "<=", 48]]},
+  {"id": "local", "nombre": "Gana el local", "mercado": "1", "minimo": 5, "condiciones": [
+    ["p.1", ">=", 60], ["local.sede.gana", ">=", 50], ["visita.sede.pierde", ">=", 40]]},
+  {"id": "visita", "nombre": "Gana la visita", "mercado": "2", "minimo": 5, "condiciones": [
+    ["p.2", ">=", 55], ["visita.sede.gana", ">=", 50], ["local.sede.pierde", ">=", 40]]},
+  {"id": "mas25", "nombre": "Más de 2.5 goles", "mercado": "mas25", "minimo": 5, "condiciones": [
+    ["p.mas25", ">=", 62], ["local.sede.mas25", ">=", 50], ["visita.sede.mas25", ">=", 50]]},
+  {"id": "menos25", "nombre": "Menos de 2.5 goles", "mercado": "no mas25", "minimo": 5, "condiciones": [
+    ["p.mas25", "<=", 42], ["local.sede.mas25", "<=", 50], ["visita.sede.mas25", "<=", 50]]},
+  {"id": "corners", "nombre": "Más de 9.5 corners", "mercado": "corners95", "minimo": 5, "condiciones": [
+    ["p.corners95", ">=", 58], ["local.todos.corners95", ">=", 50], ["visita.todos.corners95", ">=", 50]]},
+  {"id": "amarillas", "nombre": "Más de 3.5 amarillas", "mercado": "amarillas35", "minimo": 5, "condiciones": [
+    ["p.amarillas35", ">=", 62], ["local.todos.amarillas35", ">=", 50], ["visita.todos.amarillas35", ">=", 50]]}
+]

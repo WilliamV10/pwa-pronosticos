@@ -1,0 +1,6 @@
+# Los CSV se bajan en cada ejecución
+csv/
+# La tarea de GitHub genera estos archivos; el historial es el único que se guarda en el repositorio
+public/datos/*
+!public/datos/historial.json
+__pycache__/

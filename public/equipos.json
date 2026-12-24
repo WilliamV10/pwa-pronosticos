@@ -1,0 +1,43 @@
+{
+  "Coventry": "Coventry City",
+  "Hull": "Hull City",
+  "Ipswich": "Ipswich Town",
+  "Leeds": "Leeds United",
+  "Man City": "Manchester City",
+  "Man United": "Manchester United",
+  "Nott'm Forest": "Nottingham Forest",
+
+  "Alaves": "Alavés",
+  "Ath Bilbao": "Athletic Club",
+  "Ath Madrid": "Atlético de Madrid",
+  "Celta": "Celta de Vigo",
+  "Espanol": "Espanyol",
+  "La Coruna": "Deportivo La Coruña",
+  "Malaga": "Málaga",
+  "Santander": "Racing de Santander",
+  "Sociedad": "Real Sociedad",
+  "Vallecano": "Rayo Vallecano",
+
+  "Augsburg": "Augsburgo",
+  "Bayern Munich": "Bayern Múnich",
+  "Dortmund": "Borussia Dortmund",
+  "Ein Frankfurt": "Eintracht Frankfurt",
+  "FC Koln": "Colonia",
+  "Freiburg": "Friburgo",
+  "Hamburg": "Hamburgo",
+  "Leverkusen": "Bayer Leverkusen",
+  "M'gladbach": "Borussia M'gladbach",
+  "Mainz": "Mainz 05",
+
+  "Marseille": "Marsella",
+  "Monaco": "Mónaco",
+  "Nice": "Niza",
+  "Paris SG": "Paris Saint-Germain",
+  "Strasbourg": "Estrasburgo",
+
+  "Den Haag": "ADO Den Haag",
+  "For Sittard": "Fortuna Sittard",
+  "Nijmegen": "NEC Nijmegen",
+  "PSV Eindhoven": "PSV",
+  "Zwolle": "PEC Zwolle"
+}
