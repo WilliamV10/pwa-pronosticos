@@ -1,44 +1,18 @@
 // El HTML de cada pantalla. Reciben los datos ya cargados ("d") y lo elegido; no tocan el documento.
 import { cumple, historialDe, probabilidad, revisar } from "./escenarios.js";
+import { acumulado, calibracion, delEquipo, duelo as enfrentar, enlaceComparar, filasDe, forma, tablero } from "./graficas.js";
+import {
+  botones, cifra, circulo, conPestanas, contar, escudo, grupos, ir, menu, nombre, opciones, pocosDatos, rotulo, sinDatos, tira, titulo, vacio, VISTAS,
+} from "./piezas.js";
 import { mercadoDe, paso, rachaDe } from "./rachas.js";
 import {
-  contarRacha, cuando, cuotaJusta, dia, diaCorto, fecha, fraseRacha, hora, html, iniciales, LIGAS, MERCADOS,
-  nombreMercado, nombreRacha, pct, RACHAS, seguidos, SIGLAS, TIPOS,
+  contarRacha, cuando, cuotaJusta, dia, diaCorto, fecha, fraseRacha, hora, html, LIGAS, MERCADOS, nombreMercado, nombreRacha,
+  pct, RACHAS, seguidos, SIGLAS, TIPOS,
 } from "./textos.js";
 
-export const ir = (...partes) => `#/${partes.map(encodeURIComponent).join("/")}`;
-const nombre = (d, equipo) => d.nombres[equipo] ?? equipo;
 const duelo = (d, p) => `${nombre(d, p.local)} · ${nombre(d, p.visita)}`;
-const contar = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
-const sinDatos = "sin datos";
-const pocosDatos = n => n < 100 && html`<em class="etiqueta">pocos datos</em>`;
 
 // ---------- Piezas ----------
-
-// Título de la pantalla y rótulo de una sección, con un dato opcional a la derecha.
-export const titulo = (texto, dato) => html`<div class="titulo"><h1>${texto}</h1>${dato && html`<p>${dato}</p>`}</div>`;
-const rotulo = (texto, dato) => html`<div class="rotulo"><h2>${texto}</h2>${dato && html`<p>${dato}</p>`}</div>`;
-
-export const opciones = (lista, elegido) =>
-  lista.map(([clave, texto]) => html`<option value="${clave}"${clave === elegido && html` selected`}>${texto}</option>`);
-export const grupos = (lista, elegido) =>
-  lista.map(([grupo, x]) => html`<optgroup label="${grupo}">${opciones(x, elegido)}</optgroup>`);
-const menu = (accion, etiqueta, contenido) => html`
-  <label class="campo"><span>${etiqueta}</span><select id="${accion}" data-accion="${accion}">${contenido}</select></label>`;
-
-// Botones de los que se elige uno. La clase decide si se ven como pestañas o como pastillas.
-const botones = (clase, accion, etiqueta, lista, elegido) => html`
-  <div class="${clase}" role="group" aria-label="${etiqueta}">${lista.map(([clave, texto], i) => html`
-    <button type="button" id="${accion}-${i}" data-accion="${accion}" data-valor="${clave}"
-      aria-pressed="${String(clave === elegido)}">${texto}</button>`)}</div>`;
-const VISTAS = [["todos", "Todos"], ["casa", "En casa"], ["fuera", "Fuera"]];
-
-// Círculo con las iniciales. Los colores van por lado: "uno" es el local y "dos", la visita.
-const circulo = (letras, lado = "") => html`<i class="circulo ${lado}" aria-hidden="true">${letras}</i>`;
-const escudo = (texto, lado) => circulo(iniciales(texto), lado);
-
-// Cifra protagonista: el signo de % va más chico y apagado.
-const cifra = x => (x === undefined || x === null ? html`<small>${sinDatos}</small>` : html`${Math.round(100 * x)}<i>%</i>`);
 
 // Barra 1X2 con sus tres cifras debajo. La más probable va en negrita.
 const RESULTADOS = [["1", "uno"], ["X", "equis"], ["2", "dos"]];
@@ -50,15 +24,10 @@ function unoEquisDos(q, textos, cuota) {
       <div class="${lado}${q[k] === mayor && " mayor"}"><dt>${textos[i]}</dt><dd>${cifra(q[k])}</dd>${cuota && html`<dd>justa ${cuotaJusta(q[k])}</dd>`}</div>`)}</dl>`;
 }
 
-// Tira de cifras: rótulo arriba, número grande y una nota que dice de dónde sale.
-const tira = celdas => html`<dl class="tira">${celdas.map(([texto, numero, nota]) => html`
-  <div><dt>${texto}</dt><dd>${numero}${nota && html`<small>${nota}</small>`}</dd></div>`)}</dl>`;
-
 // Barra de 0 a 100 %. "marca" dibuja una raya de referencia.
 const medidor = (x, marca) => html`<span class="medidor" aria-hidden="true"><i style="width:${100 * x}%"></i>${
   marca !== undefined && html`<b style="left:${100 * marca}%"></b>`}</span>`;
 
-export const vacio = (texto, detalle) => html`<div class="vacio"><p>${texto}</p>${detalle && html`<p>${detalle}</p>`}</div>`;
 const sinPartidos = antes => vacio(`${antes ?? ""}Los próximos partidos salen el viernes.`,
   "Si hay jornada entre semana, esos salen el martes.");
 
@@ -126,41 +95,44 @@ const espejo = (local, visita, filas) => html`<table class="espejo">
 const celdaRacha = (n, [veces, racha]) => html`<td${Math.abs(racha) >= 5 && html` class="mayor"`}>${
   racha > 0 ? seguidos(racha) : racha < 0 ? `${-racha} sin` : "–"} <small>${veces} de ${n}</small></td>`;
 
-export function detalle(d, p, { parte, hechos: vista }) {
+export function detalle(d, p, { parte, hechos: vista, graficas }) {
   const q = p.p;
   const [local, visita] = [nombre(d, p.local), nombre(d, p.visita)];
   const inicio = new Date(p.inicio);
   const lineas = (base, cifras, sufijo = "") => cifras.map(x => [x + sufijo, q[base + String(x).replace(".", "")]]);
   const { goles, corners, amarillas } = p.esperados;
-  // En pantallas anchas se ven las tres partes a la vez; en el teléfono, la que diga la pestaña.
-  const seccion = (clave, contenido) => html`<div class="parte ${clave}${clave === parte && " abierta"}">${contenido}</div>`;
+  const sedes = accion => botones("segmento", accion, "Partidos que cuentan", [["todos", "Todos"], ["sede", "En casa y fuera"]], vista);
+  // De un partido que ya se jugó, las gráficas solo cuentan lo que había antes.
+  const hasta = p.real ? p.inicio.slice(0, 10) : undefined;
+  const ultimos = clave => forma(filasDe(d.rachas.find(e => e.liga === p.liga && e.equipo === clave), "todos", hasta).slice(-5));
   return html`
     <div class="cabecera">
       <p class="etiqueta-liga">${LIGAS[p.liga]}</p><p>${dia(inicio)}, ${hora(inicio)}</p>
-      <h1 class="cruce"><span>${escudo(local, "uno")}${local} <small>En casa</small></span>
+      <h1 class="cruce"><span>${escudo(local, "uno")}${local} <small>En casa</small>${ultimos(p.local)}</span>
         ${p.real ? html`<b>${p.real.goles.join("–")}</b>` : html`<small>vs</small>`}
-        <span>${escudo(visita, "dos")}${visita} <small>Fuera</small></span></h1>
+        <span>${escudo(visita, "dos")}${visita} <small>Fuera</small>${ultimos(p.visita)}</span></h1>
       ${p.real && html`<p class="final">Terminó ${p.real.goles.join("-")}, con ${p.real.corners} corners y ${
         p.real.amarillas} amarillas. El pronóstico es el de antes del partido.</p>`}
     </div>
-    ${botones("pestanas", "parte", "Partes del partido", [["resumen", "Resumen"], ["mercados", "Mercados"], ["rachas", "Rachas"]], parte)}
-    <div class="partes">
-      ${seccion("resumen", html`
+    ${conPestanas("parte", "Partes del partido", [
+      ["resumen", "Resumen", html`
         <section>${rotulo("Pronóstico 1X2")}${unoEquisDos(q, [`Gana ${local}`, "Empate", `Gana ${visita}`], true)}</section>
         <section>${rotulo("Doble oportunidad")}${tira([["1X", q["1"] + q.X], ["12", q["1"] + q["2"]], ["X2", q.X + q["2"]]]
           .map(([texto, x]) => [texto, cifra(x), `justa ${cuotaJusta(x)}`]))}</section>
         <section>${rotulo("Marcadores más probables")}<ul class="casillas">${p.marcadores.map(([texto, x]) => html`
-          <li><b>${texto}</b> <small>${pct(x)}</small></li>`)}</ul></section>
-        <section>${rotulo("Lo esperado por equipo")}${espejo(local, visita, [["Goles", goles, 4], ["Corners", corners, 10], ["Amarillas", amarillas, 4]])}</section>`)}
-      ${seccion("mercados", html`
+          <li><b>${texto}</b> <small>${pct(x)}</small></li>`)}</ul>${tablero(p, local, visita)}</section>
+        <section>${rotulo("Lo esperado por equipo")}${espejo(local, visita, [["Goles", goles, 4], ["Corners", corners, 10], ["Amarillas", amarillas, 4]])}</section>`],
+      ["graficas", "Gráficas", html`
+        ${rotulo("Gráficas")}${sedes("graficas-sede")}
+        ${enfrentar(d, { liga: p.liga, equipos: [p.local, p.visita], partido: p, hasta }, graficas, vista)}`],
+      ["mercados", "Mercados", html`
         ${dosLados("Goles", ["Más", "Menos"], [...lineas("mas", [1.5, 2.5, 3.5]), ...lineas("mitad", [0.5, 1.5], " en la 1.ª mitad")])}
         ${dosLados("Quién marca", ["Sí", "No"], [["Ambos", q.ambos], [local, q.marca_local], [visita, q.marca_visita]])}
         ${dosLados("Corners", ["Más", "Menos"], lineas("corners", [8.5, 9.5, 10.5]))}
         ${dosLados("Amarillas", ["Más", "Menos"], lineas("amarillas", [3.5, 4.5, 5.5]))}
-        <p class="nota">Junto a cada porcentaje va su cuota justa: 1 dividido entre la probabilidad.</p>`)}
-      ${seccion("rachas", html`
-        ${rotulo("Rachas")}
-        ${botones("segmento", "hechos", "Partidos que cuentan", [["todos", "Todos"], ["sede", "En casa y fuera"]], vista)}
+        <p class="nota">Junto a cada porcentaje va su cuota justa: 1 dividido entre la probabilidad.</p>`],
+      ["rachas", "Rachas", html`
+        ${rotulo("Rachas")}${sedes("hechos")}
         <table class="lados comparar">
           <thead><tr><td></td>${[[p.local, local, "uno"], [p.visita, visita, "dos"]].map(([clave, texto, lado]) => html`
             <th scope="col"><a href="${ir("equipo", p.liga, clave)}">${escudo(texto, lado)}${texto}</a></th>`)}</tr></thead>
@@ -168,8 +140,8 @@ export function detalle(d, p, { parte, hechos: vista }) {
             <tr><th scope="row">${texto}</th>${[p.hechos.local[vista], p.hechos.visita[vista]].map(h => celdaRacha(h.n, h[tipo]))}</tr>`)}</tbody>
         </table>
         <p class="nota">“4 sin” son 4 partidos seguidos en los que no pasó. ${vista === "sede"
-          ? `Cuenta los de ${local} en casa y los de ${visita} fuera.` : "Cuenta los de liga de esta temporada."}</p>`)}
-    </div>`;
+          ? `Cuenta los de ${local} en casa y los de ${visita} fuera.` : "Cuenta los de liga de esta temporada."}</p>`],
+    ], parte)}`;
 }
 
 // ---------- Escenarios ----------
@@ -225,10 +197,11 @@ export function escenarios(d, propios) {
 function comoLeFue(e, historial) {
   if (historial === undefined) return html`<p class="nota">Calculando su historial…</p>`;
   if (historial === null) return html`<p class="nota">No se pudo bajar el historial. Revisa tu conexión y vuelve a entrar.</p>`;
-  const { n, cumplido, dicho } = historialDe(Object.values(historial), e);
+  const { n, cumplido, dicho, casos } = historialDe(Object.values(historial), e);
   if (!n) return html`<p class="nota">Ningún partido terminado de esta temporada lo ha cumplido.</p>`;
   return html`${tira([["Se dio", html`${cumplido.toFixed(1)}<i>%</i>`], ["La app decía", html`${dicho.toFixed(1)}<i>%</i>`], ["Partidos", n]])}
-    ${n < 100 && html`<p class="nota">${pocosDatos(n)} Con menos de 100 partidos, siempre hay alguna combinación que acertó por suerte. No muevas los límites por este número.</p>`}`;
+    ${n < 100 && html`<p class="nota">${pocosDatos(n)} Con menos de 100 partidos, siempre hay alguna combinación que acertó por suerte. No muevas los límites por este número.</p>`}
+    ${acumulado(casos)}`;
 }
 
 export function escenario(d, e, historial, propio) {
@@ -291,22 +264,23 @@ export function rachas(d, { tipo, vista, liga, minimo }) {
     })}</ol>` : vacio("Ningún equipo tiene una racha así.", "Baja el mínimo de partidos seguidos o cambia los filtros.")}`;
 }
 
-export function equipo(d, e, tipo, vista) {
+export function equipo(d, e, tipo, vista, { parteEquipo, graficas }) {
   const jugados = e.ultimos.filter(fila => vista === "todos" || fila[2] === vista);
   const { n, veces, seguidos: racha } = rachaDe(e[vista], tipo);
   const { texto, x } = siguiente(d, e, tipo, vista);
   const casilla = fila => paso(tipo, fila) ? html`<i class="marca si" role="img" aria-label="Sí">✓</i>` : html`<i class="marca no" role="img" aria-label="No">✗</i>`;
   return html`
     <div class="ficha">${escudo(nombre(d, e.equipo))}<div><h1>${nombre(d, e.equipo)}</h1>
-      <p>${LIGAS[e.liga]} · ${contar(e.todos.n, "partido", "partidos")}</p></div></div>
-    <div class="filtros">${menu("equipo-tipo", "Racha", grupos(RACHAS, tipo))}${botones("segmento", "equipo-vista", "Partidos que cuentan", VISTAS, vista)}</div>
-    ${n ? html`<section>
+      <p>${LIGAS[e.liga]} · ${contar(e.todos.n, "partido", "partidos")}</p></div>${forma(e.ultimos.slice(-5))}</div>
+    <div class="filtros">${botones("segmento", "equipo-vista", "Partidos que cuentan", VISTAS, vista)}</div>
+    ${n ? conPestanas("parte-equipo", "Partes del equipo", [
+      ["racha", "Racha", html`<div class="filtros">${menu("equipo-tipo", "Racha", grupos(RACHAS, tipo))}</div>
       <ol class="cuadros" aria-label="Últimos partidos, del más viejo al más nuevo">${jugados.slice(-10).map(fila => html`<li>${casilla(fila)}</li>`)}</ol>
       ${tira([["Seguidos", racha, racha ? contarRacha(racha, tipo, vista).replace(/^\d+ seguidos? /, "") : "no se dio en el último"],
         ["Esta temporada", html`${veces}<i>/${n}</i>`, `${pct(veces / n)} de las veces`],
-        ["La app da", x === undefined ? "–" : cifra(x), texto]])}
-    </section>
-    <section>${rotulo("Partidos de la temporada", jugados.length)}<table class="temporada">
+        ["La app da", x === undefined ? "–" : cifra(x), texto]])}`],
+      ["graficas", "Gráficas", html`${rotulo("Gráficas")}${delEquipo(d, e, graficas, vista)}${enlaceComparar(e.liga, e.equipo, rival(d, e))}`],
+      ["jugados", "Partidos", html`${rotulo("Partidos de la temporada", jugados.length)}<table class="temporada">
       <thead><tr><td></td><th scope="col">Rival</th><th scope="col">Goles</th>
         <th scope="col"><abbr title="Goles en la primera mitad">1.ª</abbr></th><th scope="col"><abbr title="Corners de los dos equipos">Cor</abbr></th>
         <th scope="col"><abbr title="Amarillas de los dos equipos">Am</abbr></th></tr></thead>
@@ -315,8 +289,23 @@ export function equipo(d, e, tipo, vista) {
         return html`<tr><td>${casilla(fila)}</td><th scope="row">${nombre(d, rival)} <small>${fecha(cuandoFue)} · ${sede}</small></th>
           <td>${favor}-${contra}</td><td>${mitad}</td><td>${corners}</td><td>${amarillas}</td></tr>`;
       })}</tbody></table>
-      <p class="nota">Goles del equipo primero. 1.ª son los goles de la primera mitad; corners y amarillas suman los dos equipos.</p></section>`
+      <p class="nota">Goles del equipo primero. 1.ª son los goles de la primera mitad; corners y amarillas suman los dos equipos.</p>`],
+    ], parteEquipo)
     : html`<p class="nota">Todavía no ha jugado partidos así esta temporada.</p>`}`;
+}
+
+// Con quién se compara de entrada: su próximo rival o, si no hay, el último.
+function rival(d, { liga, equipo, ultimos }) {
+  const p = d.proximos.find(x => x.liga === liga && [x.local, x.visita].includes(equipo));
+  return p ? (p.local === equipo ? p.visita : p.local) : ultimos.at(-1)[1];
+}
+
+export function comparar(d, liga, a, b, { graficas }) {
+  const lista = sin => opciones(d.rachas.filter(e => e.liga === liga && e.equipo !== sin).map(e => [e.equipo, nombre(d, e.equipo)]), sin === a ? b : a);
+  return html`
+    ${titulo("Comparar", LIGAS[liga])}
+    <div class="filtros">${menu("comparar-a", "Primer equipo", lista(b))}${menu("comparar-b", "Segundo equipo", lista(a))}</div>
+    ${enfrentar(d, { liga, equipos: [a, b] }, graficas, "todos")}`;
 }
 
 // ---------- Ranking ----------
@@ -355,12 +344,13 @@ export function aciertos(a, mercado) {
     <div class="filtros">${menu("aciertos", "Mercado", opciones(COMPARADOS, mercado))}</div>
     ${n ? html`${tira([["Acertó", media("cumplido")], ["La app decía", media("dicho")], ["Partidos", n]])}
       ${pocosDatos(n) && html`<p class="nota">${pocosDatos(n)}</p>`}
+      <div class="columnas"><section>${rotulo("Dicho contra cumplido")}${calibracion(tramos)}</section>
       <section>${rotulo("Por tramos")}
         <p class="clave"><span><i class="lleno"></i>Lo que pasó</span><span><i class="raya"></i>Lo que dijo la app</span></p>
         <table class="tramos"><thead><tr><th scope="col">Cuando la app dijo</th><th scope="col">Dijo</th><th scope="col">Pasó</th><th scope="col">Partidos</th></tr></thead>
           <tbody>${tramos.map(t => html`<tr><th scope="row">${t.desde}–${t.desde === 90 ? 100 : t.desde + 9}% ${pocosDatos(t.n)}${medidor(t.cumplido / 100, t.dicho / 100)}</th>
             <td>${t.dicho.toFixed(1)}%</td><td class="mayor">${t.cumplido.toFixed(1)}%</td><td>${t.n}</td></tr>`)}</tbody></table>
-        <p class="nota">Mientras más cerca quede la barra de la raya, más confiable es el porcentaje.</p></section>`
+        <p class="nota">Mientras más cerca quede la barra de la raya, más confiable es el porcentaje.</p></section></div>`
       : vacio("Todavía no hay partidos terminados.")}
     <p class="nota">${a.reconstruidos} de los ${a.partidos} partidos terminados son reconstruidos: se calcularon después de jugarse, solo con datos anteriores a ese día.</p>`;
 }

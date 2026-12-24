@@ -11,6 +11,7 @@ LIGAS = ["E0", "SP1", "I1", "D1", "F1", "N1"]
 CSV, SALIDA = Path(os.environ.get("CSV", "csv")), Path(os.environ.get("SALIDA", "public/datos"))
 CUOTAS = ["AvgH", "AvgD", "AvgA", "Avg>2.5", "Avg<2.5"]
 REAL = ["FTHG", "FTAG", "HTHG", "HTAG", "HC", "AC", "HY", "AY"]
+TIROS = ["HS", "AS", "HST", "AST"]  # totales y a puerta; solo para las gráficas
 RHO, PRIMERA_MITAD = -0.10, 0.447
 # columnas, vida media (días), encogimiento, dispersión, (local, visita), (ventaja, ventaja², goles), líneas
 CONTEOS = {
@@ -37,7 +38,7 @@ def leer(ruta):
     except UnicodeDecodeError:
         texto = crudo.decode("latin-1")
     df = pd.read_csv(StringIO(texto), on_bad_lines="skip").dropna(subset=["HomeTeam", "AwayTeam"])
-    df = df[df.columns.intersection(["Div", "Date", "Time", "HomeTeam", "AwayTeam"] + CUOTAS + REAL)].copy()
+    df = df[df.columns.intersection(["Div", "Date", "Time", "HomeTeam", "AwayTeam"] + CUOTAS + REAL + TIROS)].copy()
     hora = pd.to_datetime(df["Date"] + " " + df["Time"].fillna("15:00"), dayfirst=True, format="mixed")
     df["inicio"] = hora.dt.tz_localize("Europe/London").dt.tz_convert("UTC")
     return df
@@ -117,7 +118,8 @@ def pronosticar(f, conteos):
         p[f"mas{n}5"] = m[SUMA > n].sum()
     for n in (0, 1):
         p[f"mitad{n}5"] = mas_de(total * PRIMERA_MITAD, n)
-    esperados = {"goles": [round(gl, 2), round(gv, 2)]}
+    # Con tres decimales la app puede rehacer cualquier línea y le da lo mismo que aquí
+    esperados = {"goles": [round(gl, 3), round(gv, 3)]}
     for nombre, (_, _, _, disp, (a_l, a_v), (b1, b2, b3), lineas) in CONTEOS.items():
         eq, A, D, ml, mv, peso = conteos[nombre]
         l, v = eq.get(f["HomeTeam"]), eq.get(f["AwayTeam"])
@@ -126,7 +128,7 @@ def pronosticar(f, conteos):
         comun = b2 * ventaja ** 2 + b3 * math.log(total / 2.7)
         mu = [ml * A[l] * D[v] * math.exp(a_l + b1 * ventaja + comun),
               mv * A[v] * D[l] * math.exp(a_v - b1 * ventaja + comun)]
-        esperados[nombre] = [round(x, 1) for x in mu]
+        esperados[nombre] = [round(x, 3) for x in mu]
         for linea in lineas:
             p[f"{nombre}{int(linea * 10)}"] = mas_de(sum(mu), linea, disp)
     top = np.argsort(m, axis=None)[::-1][:3]
@@ -135,14 +137,24 @@ def pronosticar(f, conteos):
 
 
 def por_equipo(df):
-    """Partidos de cada equipo, del más viejo al más nuevo."""
+    """Partidos de cada equipo, del más viejo al más nuevo. Cada uno: fecha, rival, sede, goles a favor y
+    en contra; de los dos equipos juntos, goles de la 1.ª mitad, corners y amarillas; y del equipo solo,
+    corners, amarillas, tiros a favor y en contra, tiros a puerta a favor y en contra, y goles de la 1.ª mitad."""
     equipos = {}
     for _, f in df.dropna(subset=REAL).sort_values("inicio").iterrows():
         gl, gv, ml, mv, cl, cv, al, av = (int(x) for x in f[REAL])
-        dia, resto = f["inicio"].strftime("%Y-%m-%d"), [ml + mv, cl + cv, al + av]
-        equipos.setdefault(f["HomeTeam"], []).append([dia, f["AwayTeam"], "casa", gl, gv] + resto)
-        equipos.setdefault(f["AwayTeam"], []).append([dia, f["HomeTeam"], "fuera", gv, gl] + resto)
+        tl, tv, pl, pv = (int(f[c]) if pd.notna(f.get(c)) else None for c in TIROS)
+        dia, ambos = f["inicio"].strftime("%Y-%m-%d"), [ml + mv, cl + cv, al + av]
+        equipos.setdefault(f["HomeTeam"], []).append([dia, f["AwayTeam"], "casa", gl, gv, *ambos, cl, al, tl, tv, pl, pv, ml])
+        equipos.setdefault(f["AwayTeam"], []).append([dia, f["HomeTeam"], "fuera", gv, gl, *ambos, cv, av, tv, tl, pv, pl, mv])
     return equipos
+
+
+def cruces(df, local, visita):
+    """Los partidos entre los dos en las temporadas bajadas, del más nuevo al más viejo."""
+    x = df[df["HomeTeam"].isin([local, visita]) & df["AwayTeam"].isin([local, visita])].dropna(subset=REAL)
+    return [[f["inicio"].strftime("%Y-%m-%d"), f["HomeTeam"], *(int(f[c]) for c in ("FTHG", "FTAG")),
+             int(f["HC"] + f["AC"]), int(f["HY"] + f["AY"])] for _, f in x.sort_values("inicio", ascending=False).iterrows()]
 
 
 def hechos(partidos, sede=None):
@@ -150,7 +162,7 @@ def hechos(partidos, sede=None):
     partidos = [x for x in partidos if sede in (None, x[2])]
     r = {"n": len(partidos)}
     for nombre, se_dio in EVENTOS.items():
-        s = [se_dio(*x[3:]) for x in partidos]
+        s = [se_dio(*x[3:8]) for x in partidos]
         racha = next((i for i, ok in enumerate(reversed(s)) if ok != s[-1]), len(s))
         r[nombre] = [sum(s), racha if s and s[-1] else -racha]
     return r
@@ -215,7 +227,7 @@ def main():
     SALIDA.mkdir(parents=True, exist_ok=True)
     ruta = SALIDA / "historial.json"
     historial = json.loads(ruta.read_text("utf-8")) if ruta.exists() else {}
-    rachas, proximos = [], leer(CSV / "fixtures.csv")
+    rachas, previos, proximos = [], {}, leer(CSV / "fixtures.csv")
     for liga in LIGAS:
         archivos = [(t, CSV / t / f"{liga}.csv") for t in temporadas]
         jugados = pd.concat([leer(r).assign(t=t) for t, r in archivos if r.exists()], ignore_index=True)
@@ -243,11 +255,12 @@ def main():
             r = registro(liga, f, conteos, equipos)  # al empezar el partido queda congelado
             if r:
                 historial[clave(f)] = r
+                previos[clave(f)] = cruces(jugados, f["HomeTeam"], f["AwayTeam"])
         rachas += [{"liga": liga, "equipo": e, "todos": hechos(xs), "casa": hechos(xs, "casa"),
                     "fuera": hechos(xs, "fuera"), "ultimos": xs} for e, xs in sorted(equipos.items())]
     escribir = lambda n, x: (SALIDA / n).write_text(json.dumps(x, ensure_ascii=False, separators=(",", ":")), "utf-8")
     generado = ahora.strftime("%Y-%m-%dT%H:%MZ")
-    futuros = [{"id": k, **h} for k, h in historial.items() if pd.Timestamp(h["inicio"]) > ahora]
+    futuros = [{"id": k, **h, "cruces": previos.get(k, [])} for k, h in historial.items() if pd.Timestamp(h["inicio"]) > ahora]
     escribir("historial.json", historial)
     futuros.sort(key=lambda h: (h["inicio"], h["id"]))
     escribir("pronosticos.json", {"generado": generado, "partidos": futuros})

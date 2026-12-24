@@ -24,6 +24,12 @@ export function iniciales(nombre) {
   return (b ? a[0] + b[0] : a.slice(0, 2)).toUpperCase();
 }
 
+// Tres letras para el pie de una gráfica: "Man City" da MCI y "Leeds", LEE.
+export function siglas(nombre) {
+  const x = nombre.normalize("NFD").replace(/[^a-z\s]/gi, "").split(/\s+/).filter(y => y && !/^(de|la)$/i.test(y));
+  return (x.length > 1 ? x[0][0] + x.at(-1).slice(0, 2) : (x[0] ?? "?").slice(0, 3)).toUpperCase();
+}
+
 // "mas" con 2.5 da "mas25" (Más de 2.5) y "no mas25" (Menos de 2.5).
 const masMenos = (base, lineas, que) =>
   [["", "Más"], ["no ", "Menos"]].flatMap(([no, palabra]) =>
@@ -82,9 +88,10 @@ const DIA = formato({ weekday: "long", day: "numeric", month: "long" }); // "vie
 const DIA_SEMANA = formato({ weekday: "long", day: "numeric" });
 const DIA_CORTO = formato({ weekday: "short", day: "numeric" });
 const FECHA = formato({ day: "numeric", month: "short" });
+const FECHA_LARGA = formato({ day: "numeric", month: "short", year: "numeric" });
 export const hora = d => HORA.format(d).replace(/\s/g, "\u00a0"); // para que "a. m." no se parta en dos líneas
 export const cuando = d => `${DIA_CORTO.format(d)}, ${hora(d)}`;
-export const fecha = texto => FECHA.format(new Date(`${texto}T12:00`));
+export const fecha = (texto, conAnio) => (conAnio ? FECHA_LARGA : FECHA).format(new Date(`${texto}T12:00`));
 
 export const dia = d => DIA.format(d).replace(",", "");
 // "Hoy", "Mañana" o "Domingo 20"

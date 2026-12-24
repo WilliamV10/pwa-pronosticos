@@ -1,5 +1,5 @@
 // Formulario para crear o editar un escenario propio. El borrador guarda lo que se va eligiendo.
-import { grupos, opciones } from "./pantallas.js";
+import { grupos, opciones } from "./piezas.js";
 import { html, MERCADOS, RACHAS, TIPOS } from "./textos.js";
 
 // Qué puede mirar una condición, con el signo y el límite que se proponen al elegirla.

@@ -34,6 +34,7 @@
 .uno { --c: var(--local); --t: var(--local); --f: #101a26; }
 .equis { --c: var(--empate); --t: var(--suave); }
 .dos { --c: var(--visita); --t: var(--visita); --f: #241d0e; }
+.app { --c: var(--texto); } /* lo que da la app, que no es de ningún equipo */
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -199,8 +200,8 @@ body:has(.cabecera) header { background: var(--cabecera); }
 .pestanas { display: flex; gap: 24px; padding: 0 var(--m); border-bottom: 1px solid var(--borde); background: var(--barra); }
 .pestanas button { padding: 13px 0 11px; border-bottom: 2px solid transparent; font-size: 14px; color: var(--apagado); }
 .pestanas [aria-pressed=true] { border-color: var(--naranja); color: var(--texto); font-weight: 600; }
-.parte:not(.abierta), .parte.rachas > .rotulo { display: none; } /* la pestaña ya dice "Rachas" */
-.parte.mercados, .parte.rachas { padding-top: 16px; }
+.parte:not(.abierta), .parte:is(.graficas, .rachas) > .rotulo { display: none; } /* la pestaña ya lo dice */
+.parte:is(.graficas, .mercados, .rachas, .racha) { padding-top: 16px; }
 
 /* La cifra va primero; debajo, de quién es y su cuota justa */
 .parte .barra { margin: 2px var(--m) 12px; }
@@ -307,17 +308,148 @@ abbr { text-decoration: none; }
 .medidor i { display: block; height: 100%; border-radius: 3px; background: var(--suave); }
 .medidor b { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--texto); box-shadow: 0 0 0 2px var(--fondo); }
 .puesto .medidor { grid-column: 2 / -1; margin-top: 10px; }
-.clave { display: flex; gap: 20px; padding: 0 var(--m) 14px; font-size: 12px; font-weight: 400; color: var(--tenue); }
-.clave i { display: inline-block; margin-right: 7px; vertical-align: middle; }
 .lleno { width: 18px; height: 6px; border-radius: 3px; background: var(--suave); }
 .raya { width: 2px; height: 14px; background: var(--texto); }
 .tramos th[scope=row] { width: 46%; padding-block: 11px 15px; font: 400 13px var(--mono); }
 .tramos .medidor { margin-top: 10px; }
 
+/* ---------- Gráficas ---------- */
+
+/* El plano: su fondo es la línea de cero. A la izquierda queda el margen para los números del eje. */
+.plano {
+  position: relative; display: flex; height: 156px;
+  margin: 26px var(--m) 32px calc(var(--m) + 32px); border-bottom: 1px solid var(--contorno);
+  touch-action: pan-y; user-select: none; -webkit-user-select: none;
+}
+.plano small, .plano .abajo { font: 400 10px/1 var(--mono); letter-spacing: 0; white-space: nowrap; color: var(--apagado); }
+.plano :is(.guia, .referencia, .corte) { position: absolute; inset-inline: 0; }
+.plano span small { position: absolute; right: calc(100% + 8px); translate: 0 -50%; }
+.guia { border-top: 1px solid var(--linea); }
+.referencia { z-index: 1; border-top: 1.5px dashed var(--apagado); pointer-events: none; }
+/* La línea que se elige con el control: naranja, porque es una acción y no un dato */
+.corte { z-index: 1; border-top: 1.5px dashed var(--naranja); pointer-events: none; }
+.plano .corte small { color: var(--naranja); font-weight: 600; }
+.corte.vertical { inset-block: -8px 0; right: auto; border: 0; border-left: 1.5px dashed var(--naranja); }
+
+/* Una zona por partido, línea o cantidad: se toca en todo su ancho, no solo en la marca */
+.zona { position: relative; flex: 1 1 0; min-width: 0; }
+.zona::before { content: ""; position: absolute; inset: -22px 0 -28px; border-radius: 4px; }
+.zona.activa::before { background: rgb(242 239 233 / .08); }
+.zona > * { pointer-events: none; }
+.zona > small { position: absolute; top: calc(100% + 8px); left: 50%; translate: -50%; }
+.lineal:not(.todos) .fin > small { left: auto; right: 0; translate: none; }
+
+.barras { margin-bottom: 50px; }
+.barras .zona::before { bottom: -44px; }
+.barras .zona > i { position: absolute; bottom: 0; left: 50%; width: min(24px, 72%); min-height: 2px; translate: -50%; border-radius: 4px 4px 0 0; background: #4a433a; }
+.barras .zona > .pasa { background: var(--c); }
+.barras .zona > .hueco { height: 4px; border-radius: 0; opacity: .5; }
+.barras .zona > b { position: absolute; left: 50%; z-index: 2; translate: -50% -3px; padding: 1px 2px; background: var(--fondo); font: 600 11px/1 var(--mono); }
+.barras.muchas .zona > :is(b, .ficha-res) { display: none; }
+.barras .ficha-res { position: absolute; top: calc(100% + 24px); left: 50%; translate: -50%; }
+
+.ficha-res { display: inline-grid; place-items: center; width: 14px; height: 14px; border: 1px solid var(--c); border-radius: 3px; color: var(--c); font: 600 10px/1 var(--mono); letter-spacing: 0; }
+.ficha-res.gano { --c: var(--si); }
+.ficha-res.empato { --c: var(--tenue); }
+.ficha-res.perdio { --c: var(--no); }
+.ficha-res.casa { background: var(--c); color: var(--fondo); }
+.forma, .cruce .forma { display: inline-flex; gap: 3px; }
+.ficha .forma { margin-left: auto; }
+
+.plano svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.plano :is(polyline, line) { fill: none; stroke: var(--c); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.plano polyline.punteada { stroke-dasharray: 5 4; }
+.punto { position: absolute; left: 50%; width: var(--d, 8px); height: var(--d, 8px); translate: -50% 50%; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px var(--fondo); }
+.lineal .punto { display: none; }
+.lineal :is(.fin, .activa) .punto, .todos .punto { display: block; }
+.lineal .zona.activa::before { background: linear-gradient(var(--apagado), var(--apagado)) center / 1px 100% no-repeat; }
+
+.columnas-plano .zona { display: flex; align-items: flex-end; justify-content: center; gap: 2px; }
+.columnas-plano .zona > i { position: relative; flex: 0 1 24px; min-width: 0; margin-inline: 1px; border-radius: 4px 4px 0 0; background: var(--c); }
+.columnas-plano .zona:not(.pasa) > i { opacity: .35; }
+
+.calibracion { height: 280px; margin-right: calc(var(--m) + 16px); }
+.calibracion line { stroke: var(--apagado); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.calibracion .abajo { position: absolute; top: calc(100% + 8px); translate: -50%; }
+.calibracion .zona { position: absolute; inset-block: 0; width: 28px; translate: -50%; }
+.calibracion .zona::before { inset: -8px 0; }
+.calibracion u { position: absolute; left: 50%; width: 2px; translate: -50%; background: var(--empate); }
+
+.franjas li { display: grid; grid-template-columns: 38px minmax(0, 1fr) 38px; gap: 14px; align-items: center; padding: 9px var(--m); border-top: 1px solid var(--linea); }
+.franjas li > * { pointer-events: none; }
+.franjas li.activa { background: var(--barra); }
+.franjas span b { display: block; font: 600 14px/1.2 var(--mono); color: var(--t); }
+.franjas span small { font: 400 11px/1.2 var(--mono); color: var(--apagado); }
+.franjas > li > :last-child { text-align: right; }
+.franjas p { margin-bottom: 8px; font-size: 12px; color: var(--suave); }
+.pista { position: relative; height: 14px; margin-inline: 5px; }
+.pista > * { position: absolute; top: 50%; translate: -50% -50%; }
+.pista i { width: 2px; height: 8px; background: #5a5248; }
+.pista u { width: 2px; height: 14px; background: var(--suave); }
+.pista b { width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px var(--fondo); }
+
+.tablero { width: calc(100% - 2 * var(--m)); margin: 0 var(--m) 14px; table-layout: fixed; border-collapse: separate; border-spacing: 2px; }
+.tablero tr, .tablero tbody tr:hover { border: 0; background: none; }
+.tablero tr > * { padding: 0; height: 32px; text-align: center; }
+.tablero th, .tablero th[scope=col] { font: 400 11px var(--mono); color: var(--t); }
+.tablero tr > :first-child { width: 28px; }
+.tablero tbody td { border-radius: 3px; background: color-mix(in srgb, var(--c) var(--x), var(--tarjeta)); font-size: 12px; color: var(--texto); }
+.tablero td.mayor { font-weight: 600; }
+.tablero td.activa { outline: 2px solid var(--texto); }
+
+.linea { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; align-items: baseline; padding: 0 var(--m) 10px; }
+.linea label { font-size: 14px; color: var(--tenue); }
+.linea output { font-size: 14px; color: var(--tenue); }
+.linea output > b { font: 600 24px/1 var(--mono); letter-spacing: -.02em; color: var(--naranja); }
+.linea output span { display: block; margin-top: 4px; font-size: 13px; }
+.linea output span b { font-family: var(--mono); color: var(--texto); }
+.linea input { grid-column: 1 / -1; }
+input[type=range] { height: 44px; padding: 0; border: 0; background: none; accent-color: var(--naranja); }
+
+/* La clave es una lista; en pantallas angostas pasa a la línea siguiente */
+.clave { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 0 var(--m) 4px; font-size: 12px; font-weight: 400; color: var(--tenue); }
+.clave b { font-family: var(--mono); color: var(--texto); }
+.clave i { display: inline-block; margin-right: 7px; vertical-align: middle; }
+.trazo { width: 16px; height: 0; border-top: 2px solid var(--c); }
+.trazo.punteada { border-top-style: dashed; }
+.trazo.liga { --c: var(--apagado); }
+.cantidades .trazo { width: 10px; height: 10px; border: 0; border-radius: 2px; background: var(--c); }
+.trazo.bajo { --c: #63605b; }
+.cuadro { width: 10px; height: 10px; border-radius: 2px; background: var(--c); }
+.tablero + .clave { padding-bottom: 10px; }
+
+.lado > h3, .lado > h3 + .tira { padding-inline: var(--m); }
+.lado > h3 { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 15px; }
+.lado + .lado { margin-top: 14px; padding-top: 18px; border-top: 1px solid var(--linea); }
+.lado .tira { padding-bottom: 0; }
+
+details { margin: 0 var(--m) 14px; }
+summary { width: fit-content; padding: 11px 0; font-size: 12px; color: var(--naranja); cursor: pointer; }
+.numeros :is(th, td) { padding-block: 7px; }
+.numeros th[scope=row] { font-weight: 500; }
+.numeros td { font-size: 12px; }
+.numeros small { font-size: 11px; }
+details .numeros tr > :first-child { padding-left: 8px; }
+details .numeros tr > :last-child { padding-right: 8px; }
+.cruces .barra { margin: 2px var(--m) 12px; }
+.cruces .resultado { padding: 0 var(--m); }
+
+#globo {
+  position: fixed; z-index: 3; width: max-content; max-width: 260px; padding: 10px 12px;
+  border: 1px solid var(--contorno); border-radius: 8px; background: var(--cabecera);
+  font-size: 12px; pointer-events: none;
+}
+#globo p { margin-bottom: 6px; font-weight: 600; }
+#globo div { display: flex; align-items: baseline; gap: 8px; line-height: 1.7; }
+#globo i { flex: none; align-self: center; width: 10px; border-top: 2px solid var(--c, transparent); }
+#globo span { flex: 1; font-weight: 400; color: var(--tenue); }
+#globo b { font-family: var(--mono); white-space: nowrap; }
+
 /* ---------- Controles ---------- */
 
 .filtros { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; padding: 0 var(--m) 18px; }
 .filtros .segmento, .filtros .campo:first-child { grid-column: 1 / -1; }
+.filtros .campo:first-child:nth-last-child(2) { grid-column: auto; } /* si son dos, van lado a lado */
 .campo { display: grid; gap: 6px; min-width: 0; }
 select, input {
   width: 100%; min-width: 0; height: 46px; padding: 0 12px;
@@ -332,7 +464,9 @@ select {
 .segmento { display: flex; gap: 6px; }
 .segmento button { flex: 1; min-height: 40px; padding: 0 8px; border: 1px solid var(--contorno); border-radius: 10px; background: var(--tarjeta); font-size: 13px; color: var(--tenue); }
 .segmento [aria-pressed=true] { border-color: var(--naranja); background: var(--naranja); color: var(--fondo); font-weight: 700; }
-.parte > .segmento { padding: 0 var(--m) 16px; }
+.parte > .segmento, .metricas { padding: 0 var(--m) 14px; }
+.metricas { position: relative; overflow-x: auto; scrollbar-width: none; }
+.metricas button { flex: 1 0 auto; padding-inline: 14px; }
 
 .boton {
   display: block; width: calc(100% - 2 * var(--m)); margin: 20px var(--m); padding: 13px 16px;
@@ -355,6 +489,7 @@ form .grupo .nota { padding: 0; margin: 0; }
 /* ---------- Pantalla angosta y pantalla ancha ---------- */
 
 @media (max-width: 340px) {
+  .pestanas { gap: 16px; }
   .partido .tercios:last-child { grid-template-columns: repeat(3, auto); justify-content: space-between; }
 }
 
@@ -389,8 +524,20 @@ form .grupo .nota { padding: 0; margin: 0; }
   .pestanas { display: none; }
   .partes { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; align-items: start; }
   .parte:not(.abierta) { display: block; }
-  .parte.mercados { grid-area: 1 / 2 / 3; padding-top: 20px; }
-  .parte.rachas > .rotulo { display: flex; border-top: 1px solid var(--borde); }
+  .parte.mercados { grid-area: 1 / 2; padding-top: 20px; }
+  .parte:is(.graficas, .rachas, .racha, .jugados) { grid-column: 1 / -1; }
+  .parte:is(.graficas, .rachas) > .rotulo { display: flex; border-top: 1px solid var(--borde); }
+  .parte > .segmento { width: calc(50% - 16px); }
+
+  .mandos, .rejilla, .par { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; align-items: start; }
+  .mandos { align-items: end; }
+  .metricas, .partido-a-partido { grid-column: 1 / -1; }
+  .metricas button { flex: none; padding-inline: 20px; }
+  .mandos .filtros { grid-template-columns: 1fr 1fr; }
+  .lado + .lado { margin: 0; padding: 0; border: 0; }
+  .plano { height: 190px; }
+  .calibracion { height: 340px; }
+  details { max-width: 640px; }
 
   /* En una sola línea: el próximo partido y la barra pasan a su propia columna */
   .racha { grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1fr) 84px; align-items: center; }

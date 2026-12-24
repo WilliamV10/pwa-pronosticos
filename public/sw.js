@@ -1,7 +1,8 @@
 const CACHE = "app-v1";
 // Lo que se guarda al instalar. Si falta uno de estos archivos, el service worker no se instala.
 const APP = [
-  "./", "app.js", "pantallas.js", "formulario.js", "escenarios.js", "rachas.js", "textos.js", "estilos.css",
+  "./", "app.js", "pantallas.js", "piezas.js", "graficas.js", "globo.js", "modelo.js", "formulario.js", "escenarios.js", "rachas.js",
+  "textos.js", "estilos.css",
   "fuentes/archivo.woff2", "fuentes/plex-mono-400.woff2", "fuentes/plex-mono-600.woff2",
   "escenarios.json", "equipos.json", "manifest.webmanifest", "iconos/icono-192.png",
   "datos/pronosticos.json", "datos/rachas.json", "datos/aciertos.json",

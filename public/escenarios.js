@@ -56,13 +56,14 @@ export function seDio(mercado, real) {
   return { mas: l + v, mitad: real.mitad, corners: real.corners, amarillas: real.amarillas }[nombre] > cifra / 10;
 }
 
-// Cómo le fue al escenario en partidos ya jugados.
+// Cómo le fue al escenario en partidos ya jugados. "casos" trae cada uno, en orden: [fecha, dicho, pasó].
 export function historialDe(partidos, escenario) {
-  const x = partidos.filter(m => m.real && cumple(m, escenario));
+  const x = partidos.filter(m => m.real && cumple(m, escenario)).sort((a, b) => a.inicio.localeCompare(b.inicio));
   const media = f => (x.length ? (100 * x.reduce((s, m) => s + f(m), 0)) / x.length : null);
   return {
     n: x.length,
     cumplido: media(m => seDio(escenario.mercado, m.real)),
     dicho: media(m => probabilidad(escenario.mercado, m.p)),
+    casos: x.map(m => [m.inicio.slice(0, 10), probabilidad(escenario.mercado, m.p), seDio(escenario.mercado, m.real)]),
   };
 }

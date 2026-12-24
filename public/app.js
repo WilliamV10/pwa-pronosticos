@@ -1,12 +1,14 @@
 // Arranque de la app: baja los datos, decide qué pantalla va y responde a los toques.
 import { cumple } from "./escenarios.js";
 import { aBorrador, aEscenario, cambiar, condicionNueva, formulario } from "./formulario.js";
+import { ocultar } from "./globo.js";
+import { claveLinea } from "./graficas.js";
 import * as pantallas from "./pantallas.js";
+import { ir, titulo, vacio } from "./piezas.js";
 import { cuando, html } from "./textos.js";
 
 const main = document.querySelector("main");
 const volver = document.getElementById("volver");
-const { ir, titulo, vacio } = pantallas;
 
 // ---------- Datos ----------
 
@@ -53,7 +55,8 @@ const guardarPropios = lista => localStorage.setItem("escenarios", JSON.stringif
 // ---------- Pantallas ----------
 
 const estado = {
-  liga: "", dia: "", parte: "resumen", hechos: "todos", ranking: "ambos", aciertos: "1X2", borrador: null,
+  liga: "", dia: "", parte: "resumen", parteEquipo: "racha", hechos: "todos", ranking: "ambos", aciertos: "1X2", borrador: null,
+  graficas: { metrica: "goles", de: "total", cuantos: "10", lineas: {} },
   rachas: { tipo: "", vista: "todos", liga: "", minimo: 5 },
 };
 
@@ -95,25 +98,42 @@ const RUTAS = {
   rachas: ["Rachas", "rachas", d => pantallas.rachas(d, estado.rachas)],
   equipo: ["Equipo", "rachas", (d, liga, equipo, tipo = "ambos", vista = "todos") => {
     const e = d.rachas.find(x => x.liga === liga && x.equipo === equipo);
-    return e ? pantallas.equipo(d, e, tipo, vista) : noEsta;
+    return e ? pantallas.equipo(d, e, tipo, vista, estado) : noEsta;
+  }],
+  comparar: ["Comparar", "rachas", (d, liga, a, b) => {
+    const esta = equipo => d.rachas.some(x => x.liga === liga && x.equipo === equipo);
+    return esta(a) && esta(b) && a !== b ? pantallas.comparar(d, liga, a, b, estado) : noEsta;
   }],
   ranking: ["Ranking", "ranking", d => pantallas.ranking(d, estado.ranking)],
   aciertos: ["Aciertos", "aciertos", () => pantallas.aciertos(pedir("aciertos"), estado.aciertos)],
 };
 
+const actual = () => RUTAS[ruta()[0]] ?? RUTAS[""];
+function contenido() {
+  const ahora = new Date();
+  return actual()[2]({ ...datos, ahora, proximos: datos.partidos.filter(p => new Date(p.inicio) > ahora) }, ...ruta().slice(1));
+}
+
+// Las tablas "Ver en números" que estaban abiertas siguen abiertas al redibujar.
+function conservarAbiertas(cambiar) {
+  const abiertas = [...main.querySelectorAll("details[open]")].map(x => x.id);
+  ocultar();
+  cambiar();
+  for (const id of abiertas) document.getElementById(id)?.setAttribute("open", "");
+}
+
 function dibujar() {
   if (!datos) return;
-  const [nombre, ...args] = ruta();
-  const [pantalla, pestana, ver] = RUTAS[nombre] ?? RUTAS[""];
+  const nombre = ruta()[0], [pantalla, pestana] = actual();
   const ahora = new Date();
-  const d = { ...datos, ahora, proximos: datos.partidos.filter(p => new Date(p.inicio) > ahora) };
   const foco = document.activeElement?.id;
 
-  main.innerHTML = html`${ahora - d.generado > 864e5 && html`<p class="aviso"><b>Los datos tienen más de 24 horas.</b> Son del ${
-    cuando(d.generado)}, así que puede que no tengas conexión o que la tarea de GitHub no haya corrido.</p>`}${ver(d, ...args)}`.texto;
+  const todo = html`${ahora - datos.generado > 864e5 && html`<p class="aviso"><b>Los datos tienen más de 24 horas.</b> Son del ${
+    cuando(datos.generado)}, así que puede que no tengas conexión o que la tarea de GitHub no haya corrido.</p>`}${contenido()}`.texto;
+  conservarAbiertas(() => { main.innerHTML = todo; });
 
   document.title = `${pantalla} · Pronósticos`;
-  document.getElementById("generado").textContent = `Datos del ${cuando(d.generado)}`;
+  document.getElementById("generado").textContent = `Datos del ${cuando(datos.generado)}`;
   volver.hidden = nombre === pestana;
   volver.href = `#/${pestana}`;
   volver.lastChild.textContent = RUTAS[pestana][0];
@@ -124,9 +144,18 @@ function dibujar() {
   }
   // Al redibujar se pierde el foco y el desplazamiento de los días y las ligas: se devuelven a su lugar.
   if (foco) document.getElementById(foco)?.focus({ preventScroll: true });
-  for (const x of main.querySelectorAll(".dias [aria-pressed=true], .ligas [aria-pressed=true]")) {
+  for (const x of main.querySelectorAll(":is(.dias, .ligas, .metricas) [aria-pressed=true]")) {
     x.parentElement.scrollLeft = x.offsetLeft - (x.parentElement.clientWidth - x.offsetWidth) / 2;
   }
+}
+
+// Al arrastrar un control solo se cambia lo que depende de él: si se redibujara todo, se soltaría.
+function refrescar() {
+  const nuevo = document.createElement("template");
+  nuevo.innerHTML = contenido().texto;
+  conservarAbiertas(() => {
+    for (const x of main.querySelectorAll(".vivo")) x.replaceWith(nuevo.content.getElementById(x.id));
+  });
 }
 
 async function abrir() {
@@ -170,11 +199,25 @@ function verEquipo(tipo, vista) {
   anterior = location.hash;
 }
 
+function verDuelo(cambio) {
+  const [, liga, a, b] = ruta(), nuevo = { a, b, ...cambio };
+  history.replaceState(null, "", ir("comparar", liga, nuevo.a, nuevo.b));
+  anterior = location.hash;
+}
+
 const ACCIONES = {
   liga: x => { estado.liga = x; },
   dia: x => { estado.dia = x; },
   parte: x => { estado.parte = x; },
   hechos: x => { estado.hechos = x; },
+  "graficas-sede": x => { estado.hechos = x; },
+  "parte-equipo": x => { estado.parteEquipo = x; },
+  metrica: x => { estado.graficas.metrica = x; },
+  de: x => { estado.graficas.de = x; },
+  cuantos: x => { estado.graficas.cuantos = x; },
+  linea: x => { estado.graficas.lineas[claveLinea(estado.graficas)] = Number(x); },
+  "comparar-a": a => verDuelo({ a }),
+  "comparar-b": b => verDuelo({ b }),
   ranking: x => { estado.ranking = x; },
   aciertos: x => { estado.aciertos = x; },
   "rachas-tipo": x => { estado.rachas.tipo = x; },
@@ -216,7 +259,11 @@ main.addEventListener("change", e => {
 });
 
 main.addEventListener("input", e => {
-  const { borrador } = e.target.dataset;
+  const { borrador, accion } = e.target.dataset;
+  if (e.target.type === "range") {
+    ACCIONES[accion](e.target.value);
+    return refrescar();
+  }
   if (!borrador) return;
   const redibujar = cambiar(estado.borrador, borrador, e.target.type === "number" ? Number(e.target.value) : e.target.value);
   if (redibujar) return dibujar();
