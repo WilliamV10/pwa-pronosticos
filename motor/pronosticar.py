@@ -162,10 +162,11 @@ def por_equipo(df):
 
 
 def anteriores(df, equipos, liga):
-    """Los partidos de esos equipos en las temporadas pasadas, del más viejo al más nuevo, para las gráficas. Cada uno:
-    fecha, local, visita y, primero lo del local, goles, goles de la 1.ª mitad, corners, amarillas, tiros y tiros a
-    puerta. Al final va la liga, si ese partido fue en otra."""
-    x = df[df["HomeTeam"].isin(equipos) | df["AwayTeam"].isin(equipos)].dropna(subset=REAL).sort_values("inicio")
+    """Los partidos de la liga en las temporadas pasadas, y los que esos equipos jugaron en otra, del más viejo al más
+    nuevo, para las gráficas. Cada uno: fecha, local, visita y, primero lo del local, goles, goles de la 1.ª mitad,
+    corners, amarillas, tiros y tiros a puerta. Al final va la liga, si ese partido fue en otra."""
+    suyos = (df["liga"] == liga) | df["HomeTeam"].isin(equipos) | df["AwayTeam"].isin(equipos)
+    x = df[suyos].dropna(subset=REAL).sort_values("inicio")
     return [[f["inicio"].strftime("%Y-%m-%d"), f["HomeTeam"], f["AwayTeam"],
              *(int(f[c]) if pd.notna(f[c]) else None for c in REAL + TIROS), *([f["liga"]] if f["liga"] != liga else [])]
             for _, f in x.iterrows()]

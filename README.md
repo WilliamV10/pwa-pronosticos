@@ -100,7 +100,7 @@ Para agregar uno, busca al equipo en espn.com, toma el número de su dirección 
 
 ## Gráficas
 
-Están en la pestaña **Gráficas** de cada partido y de cada equipo. Se elige el dato (goles, 1.ª mitad, corners, amarillas, tiros o tiros a puerta), si cuenta el del partido, el del equipo o el del rival, y cuántos partidos: de los últimos 5 hasta tres temporadas. La línea se mueve con el control y todo se recalcula al arrastrar.
+Están en la pestaña **Gráficas** de cada partido y de cada equipo. Se elige el dato (goles, 1.ª mitad, corners, amarillas, tiros o tiros a puerta), si cuenta el del partido, el del equipo o el del rival, y cuántos partidos: de los últimos 5 hasta tres temporadas. La media de la liga cuenta las mismas temporadas que se están viendo. La línea se mueve con el control y todo se recalcula al arrastrar.
 
 Las dos temporadas anteriores van en un archivo por liga, `anteriores-E0.json` y así, que se baja solo al abrir una gráfica. De un equipo que subió o bajó trae también lo que jugó en la otra división, si es de una de las once ligas.
 

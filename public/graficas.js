@@ -48,27 +48,33 @@ export const forma = filas => html`<span class="forma" role="img" aria-label="Ú
 
 // Los partidos en una sede. "hasta" deja fuera los que se jugaron después de un partido ya terminado.
 const enSede = (filas, vista, hasta) => filas.filter(f => (vista === "todos" || f[2] === vista) && (!hasta || f[0] < hasta));
-// Los de un equipo esta temporada, y los de toda su liga.
+// Los de un equipo esta temporada.
 export const filasDe = (e, vista, hasta) => enSede(e?.ultimos ?? [], vista, hasta);
-const deLaLiga = (d, liga, vista, hasta) => d.rachas.filter(e => e.liga === liga).flatMap(e => filasDe(e, vista, hasta));
 
-// Los de las dos temporadas anteriores, con la misma forma que "ultimos" y la liga al final si fue en otra.
-const previas = (anteriores, equipo) => (anteriores?.partidos ?? []).filter(x => x[1] === equipo || x[2] === equipo)
-  .map(([dia, local, visita, ...datos]) => {
-    const casa = local === equipo;
+// Los partidos de las dos temporadas anteriores, cada uno visto por sus dos equipos: con la misma forma que "ultimos" y,
+// al final, la liga si fue en otra y el equipo. Se arman una vez por archivo, porque mover la línea redibuja todo.
+const armados = new WeakMap();
+function previos(anteriores) {
+  if (!anteriores) return [];
+  if (!armados.has(anteriores)) armados.set(anteriores, anteriores.partidos.flatMap(([dia, local, visita, ...datos]) => [true, false].map(casa => {
     const [goles, mitad, corners, amarillas, tiros, puerta] = [0, 2, 4, 6, 8, 10].map(i => (casa ? [datos[i], datos[i + 1]] : [datos[i + 1], datos[i]]));
     return [dia, casa ? visita : local, casa ? "casa" : "fuera", ...goles, sumar(mitad), sumar(corners), sumar(amarillas),
-      corners[0], amarillas[0], ...tiros, ...puerta, mitad[0], datos[12]];
-  });
+      corners[0], amarillas[0], ...tiros, ...puerta, mitad[0], datos[12], casa ? local : visita];
+  })));
+  return armados.get(anteriores);
+}
 
-// Un lado de las gráficas: sus partidos de tres temporadas ("todas"), los de la sede ("filas") y los que se eligió
-// ver ("vistas").
+// Un lado de las gráficas: sus partidos de tres temporadas ("todas"), los de la sede ("filas"), los que se eligió ver
+// ("vistas") y los de su liga en esas mismas temporadas ("base"), para que las dos medias se puedan comparar.
 function ladoDe(d, { liga, equipo, lado, sede, hasta }, { cuantos }) {
   const esta = temporada(hasta ?? d.ahora.toISOString());
-  const todas = enSede([...previas(d.anteriores, equipo), ...filasDe(d.rachas.find(e => e.liga === liga && e.equipo === equipo), "todos")], "todos", hasta);
+  const [antes, deLiga] = [previos(d.anteriores), d.rachas.filter(e => e.liga === liga)];
+  const todas = enSede([...antes.filter(f => f[16] === equipo), ...filasDe(deLiga.find(e => e.equipo === equipo), "todos")], "todos", hasta);
   const filas = enSede(todas, sede);
   const vistas = cuantos === "temporada" ? filas.filter(f => temporada(f[0]) === esta) : cuantos ? filas.slice(-cuantos) : filas;
-  return { equipo, nombre: nombre(d, equipo), lado, sede, esta, todas, filas, vistas };
+  const desde = `${(vistas.length ? temporada(vistas[0][0]) : esta).slice(0, 4)}-07-01`;
+  const base = enSede([...antes.filter(f => !f[15] && f[0] >= desde), ...deLiga.flatMap(e => e.ultimos)], sede, hasta);
+  return { equipo, nombre: nombre(d, equipo), lado, sede, esta, todas, filas, vistas, base };
 }
 
 // ---------- Piezas ----------
@@ -313,7 +319,7 @@ const sinAnteriores = d => d.anteriores === null && nota("No se pudieron bajar l
 export function duelo(d, { liga, equipos, partido, hasta }, g, vista) {
   const lados = equipos.map((equipo, i) =>
     ladoDe(d, { liga, equipo, hasta, lado: ["uno", "dos"][i], sede: vista === "sede" ? ["casa", "fuera"][i] : "todos" }, g));
-  const base = lados.map(l => valores(deLaLiga(d, liga, l.sede, hasta), g));
+  const base = lados.map(l => valores(l.base, g));
   const tope = Math.max(lineaDe(g), ...lados.flatMap(l => valores(l.vistas, g)), 1);
   return html`${controles(g, partido, lados)}${sinAnteriores(d)}
     <div class="vivo rejilla" id="graficas-vivo">
@@ -323,7 +329,7 @@ export function duelo(d, { liga, equipos, partido, hasta }, g, vista) {
       ${partido && cantidades(lados, g, partido)}
       ${evolucion("media-movil", `Cómo vienen: ${que(g.metrica)}`, lados.map(l => serie(l, f => valor(f, g) ?? NaN)), media(base.flat()))}
       ${evolucion("puntos", "Cómo vienen: puntos", lados.map(l => serie(l, puntos)),
-        media(deLaLiga(d, liga, "todos", hasta).map(puntos)), { desde: 0, hasta: 3, marcas: [0, 1, 2, 3] })}
+        media(lados.flatMap(l => l.base).map(puntos)), { desde: 0, hasta: 3, marcas: [0, 1, 2, 3] })}
       ${enLaLiga(d, liga, lados, hasta)}
       ${caraACara(d, lados)}
     </div>`;
@@ -332,7 +338,7 @@ export function duelo(d, { liga, equipos, partido, hasta }, g, vista) {
 // Un equipo solo, frente a sus rivales y a su liga.
 export function delEquipo(d, e, g, vista) {
   const l = ladoDe(d, { liga: e.liga, equipo: e.equipo, lado: "uno", sede: vista }, g);
-  const base = valores(deLaLiga(d, e.liga, vista), g), tope = Math.max(lineaDe(g), ...valores(l.vistas, g), 1);
+  const base = valores(l.base, g), tope = Math.max(lineaDe(g), ...valores(l.vistas, g), 1);
   const de = (sede, quien) => uno(media(valores(enSede(l.vistas, sede), { ...g, de: quien })));
   return html`${controles(g, null, [l])}${sinAnteriores(d)}
     <div class="vivo rejilla" id="graficas-vivo">
@@ -341,8 +347,8 @@ export function delEquipo(d, e, g, vista) {
         ${nota(`Toca una barra para ver ese partido. ${CLAVE_FICHAS}`)}`)}
       ${curva([l], g, null, base)}
       ${evolucion("media-movil", `Cómo viene: ${que(g.metrica)}`, [["uno", l.nombre, "favor"], ["dos", "Sus rivales", "contra"]]
-        .map(([lado, texto, quien]) => serie(l, f => valor(f, { ...g, de: quien }) ?? NaN, { lado, nombre: texto })), media(valores(deLaLiga(d, e.liga, vista), { ...g, de: "favor" })))}
-      ${evolucion("puntos", "Cómo viene: puntos", [serie(l, puntos)], media(deLaLiga(d, e.liga, vista).map(puntos)), { desde: 0, hasta: 3, marcas: [0, 1, 2, 3] })}
+        .map(([lado, texto, quien]) => serie(l, f => valor(f, { ...g, de: quien }) ?? NaN, { lado, nombre: texto })), media(valores(l.base, { ...g, de: "favor" })))}
+      ${evolucion("puntos", "Cómo viene: puntos", [serie(l, puntos)], media(l.base.map(puntos)), { desde: 0, hasta: 3, marcas: [0, 1, 2, 3] })}
       ${enLaLiga(d, e.liga, [l])}
     </div>`;
 }
