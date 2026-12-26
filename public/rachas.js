@@ -1,5 +1,6 @@
 // Rachas: cuántos partidos seguidos lleva un equipo haciendo lo mismo.
 // Un tipo es un evento del motor ("marca") o su contrario ("no marca").
+import { probabilidad } from "./escenarios.js";
 
 const partir = tipo => (tipo.startsWith("no ") ? [true, tipo.slice(3)] : [false, tipo]);
 
@@ -34,4 +35,14 @@ const SEGUN_LADO = {
 export function mercadoDe(tipo, lado) {
   const [no, evento] = partir(tipo);
   return (no ? "no " : "") + (SEGUN_LADO[lado][evento] ?? evento);
+}
+
+// El próximo partido que cuenta para la racha y lo que la app da a que siga. "otraSede" dice que sí juega, pero en
+// una cancha que no cuenta.
+export function siguiente(proximos, { liga, equipo }, tipo, vista) {
+  const suyos = proximos.filter(p => p.liga === liga && [p.local, p.visita].includes(equipo));
+  const p = suyos.find(x => vista === "todos" || (vista === "casa") === (x.local === equipo));
+  if (!p) return { otraSede: suyos.length > 0 };
+  const lado = p.local === equipo ? "local" : "visita";
+  return { p, lado, x: probabilidad(mercadoDe(tipo, lado), p.p) };
 }

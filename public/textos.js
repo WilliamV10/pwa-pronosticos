@@ -15,8 +15,11 @@ export const html = (partes, ...datos) =>
 
 export const LIGAS = {
   E0: "Premier League", SP1: "LaLiga", I1: "Serie A", D1: "Bundesliga", F1: "Ligue 1", N1: "Eredivisie",
+  P1: "Liga Portugal", E1: "Championship", B1: "Liga belga", SC0: "Liga escocesa", I2: "Serie B",
 };
-export const SIGLAS = { E0: "PL", SP1: "LL", I1: "SA", D1: "BL", F1: "L1", N1: "ED" };
+// Para usarla en una frase: "de la Serie B", pero "de LaLiga".
+export const laLiga = clave => (clave === "SP1" ? "" : "la ") + LIGAS[clave];
+export const SIGLAS = { E0: "PL", SP1: "LL", I1: "SA", D1: "BL", F1: "L1", N1: "ED", P1: "PT", E1: "CH", B1: "BE", SC0: "SC", I2: "SB" };
 
 // Dos letras para el círculo de un equipo: "Real Madrid" da RM y "Villarreal", VI.
 export function iniciales(nombre) {
@@ -80,6 +83,8 @@ export const contarRacha = (n, tipo, vista = "todos") => `${seguidos(n)}${LUGAR[
 
 export const pct = x => `${Math.round(100 * x)}%`;
 export const cuotaJusta = x => (x > 0 ? (1 / x).toFixed(2) : "–");
+// Ganancia o pérdida: el signo va siempre, para no depender del color.
+export const conSigno = x => (Math.abs(x) < 0.005 ? "0.00" : `${x > 0 ? "+" : "−"}${Math.abs(x).toFixed(2)}`);
 
 // Los formatos usan la zona horaria del teléfono.
 const formato = opciones => new Intl.DateTimeFormat("es-SV", opciones);
@@ -92,6 +97,12 @@ const FECHA_LARGA = formato({ day: "numeric", month: "short", year: "numeric" })
 export const hora = d => HORA.format(d).replace(/\s/g, "\u00a0"); // para que "a. m." no se parta en dos líneas
 export const cuando = d => `${DIA_CORTO.format(d)}, ${hora(d)}`;
 export const fecha = (texto, conAnio) => (conAnio ? FECHA_LARGA : FECHA).format(new Date(`${texto}T12:00`));
+
+// "2025-09-14" es de la temporada 2025/26: cambian en julio, igual que en el motor.
+export function temporada(texto) {
+  const a = texto.slice(0, 4) - (texto.slice(5, 7) < "07");
+  return `${a}/${String(a + 1).slice(2)}`;
+}
 
 export const dia = d => DIA.format(d).replace(",", "");
 // "Hoy", "Mañana" o "Domingo 20"

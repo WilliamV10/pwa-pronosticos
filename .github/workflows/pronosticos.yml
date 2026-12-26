@@ -1,7 +1,9 @@
 name: pronosticos
 on:
   schedule:
-    - cron: "17 2,6,10,14,18,22 * * *"
+    # Cada 12 horas: 10:17 a. m. y 10:17 p. m. GitHub a veces se salta una tarea o la atrasa varias horas, así que
+    # las otras cuatro son de respaldo: "revisar" las deja seguir solo si hacen falta.
+    - cron: "17 0,2,10,12,14,22 * * *"
       timezone: "America/El_Salvador"
   workflow_dispatch:
   push:
@@ -14,7 +16,29 @@ concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      toca: ${{ steps.edad.outputs.toca }}
+    steps:
+      - id: edad
+        run: |
+          # Una corrida programada solo sigue si los datos publicados tienen 6 horas o más. Los martes y viernes salen
+          # los partidos nuevos: de 10 a. m. a 8 p. m. basta hora y media, para que aparezcan ese mismo mediodía.
+          toca=si
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            datos="https://$GITHUB_REPOSITORY_OWNER.github.io/${GITHUB_REPOSITORY#*/}/datos/pronosticos.json"
+            generado=$(curl -sfL --max-time 30 "$datos" | jq -r .generado) || true
+            minutos=$(( ($(date +%s) - $(date -d "${generado:-2000-01-01}" +%s)) / 60 ))
+            case $(TZ=America/El_Salvador date +%u%H) in [25]1?) minimo=90 ;; *) minimo=360 ;; esac
+            [ $minutos -ge $minimo ] || toca=no
+            echo "Datos de hace $minutos minutos; se actualizan a partir de $minimo: $toca"
+          fi
+          echo "toca=$toca" >> "$GITHUB_OUTPUT"
   publicar:
+    needs: revisar
+    if: needs.revisar.outputs.toca == 'si'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
@@ -44,7 +68,7 @@ jobs:
           }
           for i in 0 1 2; do
             t=$(printf '%02d%02d' $(((a - i) % 100)) $(((a - i + 1) % 100)))
-            for l in E0 SP1 I1 D1 F1 N1; do
+            for l in E0 SP1 I1 D1 F1 N1 P1 E1 B1 SC0 I2; do
               u="$BASE/mmz4281/$t/$l.csv"; f="csv/$t/$l.csv"
               if [ $i -eq 0 ]; then
                 bajar "$u" "$f" || echo "::warning::sin datos nuevos de $t/$l"

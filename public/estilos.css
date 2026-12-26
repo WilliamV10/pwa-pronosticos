@@ -100,11 +100,12 @@ nav a[aria-current] { color: var(--naranja); }
 
 .titulo { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 10px var(--m) 14px; }
 .titulo p { flex: none; padding-bottom: 12px; }
-h1, .dias button { font-size: 26px; font-weight: 800; line-height: 1.15; letter-spacing: -.03em; }
-.titulo h1, .dias [aria-pressed=true] { padding-bottom: 9px; border-bottom: 2px solid var(--naranja); }
+h1, .dias > * { font-size: 26px; font-weight: 800; line-height: 1.15; letter-spacing: -.03em; }
+.titulo h1, .dias :is([aria-pressed=true], [aria-current]) { padding-bottom: 9px; border-bottom: 2px solid var(--naranja); }
 
 .rotulo { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 20px var(--m) 11px; }
 .rotulo h2 { letter-spacing: .14em; }
+.rotulo a { margin: -14px 0; padding: 14px 0; color: var(--naranja); text-decoration: none; }
 section + section > .rotulo:first-child { margin-top: 4px; border-top: 1px solid var(--borde); }
 
 .lista { border-bottom: 1px solid var(--linea); }
@@ -139,13 +140,22 @@ section + section > .rotulo:first-child { margin-top: 4px; border-top: 1px solid
   background: var(--f, var(--tarjeta)); color: var(--c, var(--tenue));
   font: 600 8px/1 var(--mono); letter-spacing: 0;
 }
+/* El escudo toma el lugar del círculo cuando ya bajó */
+.circulo:has(img) { position: relative; }
+.circulo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; }
+.circulo.listo { border-color: transparent; background: none; color: transparent; }
+.circulo.listo img { opacity: 1; }
+
+.estrella { display: grid; place-items: center; width: 44px; height: 44px; color: var(--apagado); }
+.estrella[aria-pressed=true] { color: var(--naranja); }
+.estrella[aria-pressed=true] svg { fill: currentColor; }
 
 /* ---------- Partidos ---------- */
 
 .dias, .ligas { position: relative; display: flex; overflow-x: auto; scrollbar-width: none; }
 .dias { gap: 20px; padding: 10px var(--m) 0; }
-.dias button { flex: none; padding-bottom: 9px; border-bottom: 2px solid transparent; color: #7e7669; }
-.dias [aria-pressed=true] { color: inherit; }
+.dias > * { flex: none; padding-bottom: 9px; border-bottom: 2px solid transparent; color: #7e7669; text-decoration: none; }
+.dias :is([aria-pressed=true], [aria-current]) { color: inherit; }
 .ligas { gap: 4px; padding: 14px calc(var(--m) - 8px) 12px; border-bottom: 1px solid var(--borde); }
 .titulo + .ligas { padding-top: 4px; }
 .ligas button { flex: none; display: grid; justify-items: center; gap: 7px; min-width: 58px; padding: 2px 4px; font-size: 11px; color: var(--apagado); }
@@ -162,8 +172,19 @@ section + section > .rotulo:first-child { margin-top: 4px; border-top: 1px solid
 .partido .hora { grid-area: 1 / 1 / 3; font-size: 14px; line-height: 20px; letter-spacing: 0; color: var(--texto); }
 .partido .hora small { display: block; font: inherit; font-size: 10px; line-height: 1.5; color: var(--apagado); }
 .partido time + small { margin-top: 5px; color: var(--suave); }
+.partido .aparte { margin-bottom: 7px; }
 h3 { display: grid; gap: 6px; font-size: 14px; font-weight: 600; line-height: 20px; }
 h3 span { display: flex; align-items: center; gap: 8px; }
+h3 .circulo { width: 24px; height: 24px; font-size: 9px; }
+
+.equipo { display: flex; align-items: center; }
+.equipo a { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 10px 0 10px var(--m); color: inherit; text-decoration: none; }
+.equipo .circulo { width: 28px; height: 28px; font-size: 10px; }
+.equipo a span > * { display: block; }
+.agregar { padding-top: 18px; }
+
+.invita { padding-top: 6px; }
+.enlace-texto { padding: 12px 0; color: var(--naranja); text-decoration: underline; text-underline-offset: 3px; }
 
 .barra { display: flex; gap: 2px; height: 6px; margin: 11px 0 8px; }
 .barra i { background: var(--c); }
@@ -186,7 +207,9 @@ h3 span { display: flex; align-items: center; gap: 8px; }
 
 /* ---------- Detalle ---------- */
 
-.cabecera { padding: 12px var(--m) 20px; border-bottom: 1px solid var(--contorno); background: var(--cabecera); text-align: center; }
+.cabecera { position: relative; padding: 12px var(--m) 20px; border-bottom: 1px solid var(--contorno); background: var(--cabecera); text-align: center; }
+.cabecera .estrella { position: absolute; top: 0; left: calc(var(--m) - 12px); }
+.cabecera .estrella + .estrella { left: auto; right: calc(var(--m) - 12px); }
 body:has(.cabecera) header { background: var(--cabecera); }
 .cabecera > .etiqueta-liga { color: var(--suave); letter-spacing: .14em; }
 .cruce { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; margin-top: 18px; font-size: 16px; font-weight: 700; line-height: 1.2; letter-spacing: -.01em; }
@@ -205,10 +228,10 @@ body:has(.cabecera) header { background: var(--cabecera); }
 
 /* La cifra va primero; debajo, de quién es y su cuota justa */
 .parte .barra { margin: 2px var(--m) 12px; }
-.parte .resultado { padding: 0 var(--m) 18px; }
-.parte .resultado > div { display: grid; align-content: start; gap: 5px; }
-.parte .resultado dd { order: -1; font-size: 24px; line-height: 1; letter-spacing: -.02em; }
-.parte .resultado dt { font: 400 12px/1.3 Archivo, sans-serif; letter-spacing: 0; text-transform: none; white-space: normal; text-wrap: balance; color: var(--tenue); }
+:is(.parte, .cruces) .resultado { padding: 0 var(--m) 18px; }
+:is(.parte, .cruces) .resultado > div { display: grid; align-content: start; gap: 5px; }
+:is(.parte, .cruces) .resultado dd { order: -1; font-size: 24px; line-height: 1; letter-spacing: -.02em; }
+:is(.parte, .cruces) .resultado dt { font: 400 12px/1.3 Archivo, sans-serif; letter-spacing: 0; text-transform: none; white-space: normal; text-wrap: balance; color: var(--tenue); }
 .parte .resultado dd + dd { order: 1; font-size: 11px; font-weight: 400; letter-spacing: 0; color: var(--apagado); }
 
 .tira { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 4px var(--m) 18px; }
@@ -250,6 +273,14 @@ td.mayor { font-weight: 600; color: var(--texto); }
 .lados th[scope=col]:first-child { letter-spacing: .14em; }
 .lados :is(th, td):not(:first-child) { width: 31%; }
 .lados td small { display: inline-block; min-width: 36px; }
+/* Antes del partido, cada porcentaje es un botón para guardarlo en tus picks */
+.guardar tr > td { padding: 4px 0 4px 8px; }
+.guardar tr > td:last-child { padding-right: var(--m); }
+.guardar :is(th, td):nth-child(2):not(:first-child) { width: calc(31% - var(--m) / 2); } /* para que los dos botones midan lo mismo */
+.guardar :is(th, td):nth-child(3):not(:first-child) { width: calc(31% + var(--m) / 2); }
+.cuota { width: 100%; min-height: 40px; padding: 0 8px; border: 1px solid var(--contorno); border-radius: 8px; background: var(--tarjeta); text-align: right; }
+.cuota.mayor { font-weight: 600; color: var(--texto); }
+.cuota[aria-pressed=true] { border-color: var(--naranja); background: var(--naranja-fondo); }
 .parte section + section > .lados { margin-top: 20px; }
 .comparar thead a { display: grid; justify-items: end; gap: 6px; color: var(--naranja); text-decoration: none; }
 .comparar thead .circulo { width: 28px; height: 28px; font-size: 10px; }
@@ -284,6 +315,22 @@ abbr { text-decoration: none; }
 .marca.no { background: var(--no); }
 .condiciones .marca { width: 14px; background: none; color: var(--si); font-size: 14px; }
 
+/* ---------- Picks ---------- */
+
+.pick { grid-template-columns: 20px minmax(0, 1fr) auto; width: 100%; text-align: left; }
+.marca.espera { border: 1px dashed var(--apagado); background: none; }
+.gana { color: var(--si); }
+.pierde { color: var(--no); }
+
+dialog { --m: 18px; width: min(420px, 100% - 24px); padding: 18px 0 4px; border: 1px solid var(--contorno); border-radius: 12px; background: var(--cabecera); color: inherit; }
+dialog::backdrop { background: rgb(0 0 0 / .65); }
+body:has(dialog[open]) { overflow: hidden; }
+dialog form > :is(p, h2, .campo) { margin-inline: var(--m); }
+dialog form > p { font-size: 13px; color: var(--tenue); }
+dialog h2 { margin-block: 4px 16px; font-size: 20px; font-weight: 700; line-height: 1.25; letter-spacing: -.01em; }
+dialog .acciones { padding-block: 16px 14px; }
+dialog .acciones + .acciones { padding-top: 0; }
+
 /* ---------- Rachas ---------- */
 
 .racha { grid-template-columns: 34px minmax(0, 1fr) auto; }
@@ -292,8 +339,10 @@ abbr { text-decoration: none; }
 .racha > span > span small { font-family: var(--mono); color: var(--apagado); white-space: nowrap; }
 .racha > small { grid-area: 2 / 2; margin-top: 4px; }
 .racha strong:last-child { grid-area: 1 / 3 / 3; }
+.racha b { display: flex; align-items: center; gap: 8px; }
 
 .ficha { display: flex; align-items: center; gap: 13px; padding: 10px var(--m) 14px; }
+.ficha .estrella { margin: 0 -12px 0 auto; }
 .ficha h1 { font-size: 22px; }
 .ficha p { margin-top: 4px; }
 .ficha .circulo { width: 46px; height: 46px; font-size: 14px; color: var(--suave); }
@@ -308,10 +357,13 @@ abbr { text-decoration: none; }
 .medidor i { display: block; height: 100%; border-radius: 3px; background: var(--suave); }
 .medidor b { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--texto); box-shadow: 0 0 0 2px var(--fondo); }
 .puesto .medidor { grid-column: 2 / -1; margin-top: 10px; }
+.puesto > span:first-child { grid-column: 1 / 3; }
+.puesto > span:first-child ~ .medidor { grid-column: 1 / -1; }
 .lleno { width: 18px; height: 6px; border-radius: 3px; background: var(--suave); }
 .raya { width: 2px; height: 14px; background: var(--texto); }
 .tramos th[scope=row] { width: 46%; padding-block: 11px 15px; font: 400 13px var(--mono); }
 .tramos .medidor { margin-top: 10px; }
+.por-mercado th[scope=row] { font: 500 14px/1.3 Archivo, sans-serif; }
 
 /* ---------- Gráficas ---------- */
 
@@ -345,7 +397,14 @@ abbr { text-decoration: none; }
 .barras .zona > .pasa { background: var(--c); }
 .barras .zona > .hueco { height: 4px; border-radius: 0; opacity: .5; }
 .barras .zona > b { position: absolute; left: 50%; z-index: 2; translate: -50% -3px; padding: 1px 2px; background: var(--fondo); font: 600 11px/1 var(--mono); }
-.barras.muchas .zona > :is(b, .ficha-res) { display: none; }
+.barras.muchas { margin-bottom: 32px; }
+.barras.muchas .zona::before { bottom: -28px; }
+.barras.muchas .zona > i { border-radius: 1px 1px 0 0; }
+.barras:has(em) { margin-top: 38px; }
+.muchas .fin > small { left: auto; right: 0; translate: none; }
+/* Donde cambia la temporada */
+.cambia::after { content: ""; position: absolute; inset: -24px auto 0 0; border-left: 1px solid var(--contorno); pointer-events: none; }
+.barras em { position: absolute; bottom: calc(100% + 14px); left: 5px; font: 400 10px/1 var(--mono); white-space: nowrap; color: var(--apagado); }
 .barras .ficha-res { position: absolute; top: calc(100% + 24px); left: 50%; translate: -50%; }
 
 .ficha-res { display: inline-grid; place-items: center; width: 14px; height: 14px; border: 1px solid var(--c); border-radius: 3px; color: var(--c); font: 600 10px/1 var(--mono); letter-spacing: 0; }
@@ -354,7 +413,7 @@ abbr { text-decoration: none; }
 .ficha-res.perdio { --c: var(--no); }
 .ficha-res.casa { background: var(--c); color: var(--fondo); }
 .forma, .cruce .forma { display: inline-flex; gap: 3px; }
-.ficha .forma { margin-left: auto; }
+.ficha .forma { margin-top: 8px; }
 
 .plano svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .plano :is(polyline, line) { fill: none; stroke: var(--c); stroke-width: 2; vector-effect: non-scaling-stroke; }
@@ -424,6 +483,8 @@ input[type=range] { height: 44px; padding: 0; border: 0; background: none; accen
 .lado .tira { padding-bottom: 0; }
 
 details { margin: 0 var(--m) 14px; }
+.mas { margin-inline: 0; }
+.mas summary { margin-left: var(--m); }
 summary { width: fit-content; padding: 11px 0; font-size: 12px; color: var(--naranja); cursor: pointer; }
 .numeros :is(th, td) { padding-block: 7px; }
 .numeros th[scope=row] { font-weight: 500; }
@@ -476,7 +537,9 @@ select {
 }
 .boton.suave { border-color: var(--contorno); background: none; color: var(--texto); font-weight: 600; }
 .acciones { display: flex; gap: 8px; padding: 8px var(--m) 20px; }
-.acciones .boton { margin: 0; }
+.acciones .boton { flex: 1; width: auto; margin: 0; }
+label.boton { position: relative; cursor: pointer; }
+label.boton:focus-within { outline: 2px solid var(--naranja); outline-offset: 2px; }
 .enlace { position: absolute; right: 0; top: 0; padding: 20px var(--m) 14px; letter-spacing: .1em; color: var(--naranja); }
 
 form .grupo, fieldset { position: relative; display: grid; gap: 14px; min-width: 0; padding: 0 var(--m) 20px; border: 0; border-bottom: 1px solid var(--borde); }
@@ -490,6 +553,7 @@ form .grupo .nota { padding: 0; margin: 0; }
 
 @media (max-width: 340px) {
   .pestanas { gap: 16px; }
+  .cuota { padding: 0 5px; }
   .partido .tercios:last-child { grid-template-columns: repeat(3, auto); justify-content: space-between; }
 }
 
@@ -503,7 +567,7 @@ form .grupo .nota { padding: 0; margin: 0; }
   #nombre, #generado { padding-inline: var(--m); }
   #volver { margin-left: 6px; }
   main { max-width: none; padding-inline: max(40px, 50% - 540px); padding-bottom: 64px; }
-  h1, .dias button { font-size: 34px; }
+  h1, .dias > * { font-size: 34px; }
 
   .doble { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; border: 0; }
   .columnas { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; align-items: start; }
@@ -513,7 +577,7 @@ form .grupo .nota { padding: 0; margin: 0; }
   .filtros .segmento button { min-height: 46px; }
   .campo:only-child { max-width: 440px; }
   .boton { width: fit-content; min-width: 240px; }
-  .acciones .boton { min-width: 120px; }
+  main .acciones .boton { flex: none; min-width: 120px; }
 
   .cabecera { padding-top: 24px; border: 1px solid var(--borde); border-radius: 8px; }
   body:has(.cabecera) header { background: var(--fondo); }
@@ -537,15 +601,19 @@ form .grupo .nota { padding: 0; margin: 0; }
   .lado + .lado { margin: 0; padding: 0; border: 0; }
   .plano { height: 190px; }
   .calibracion { height: 340px; }
-  details { max-width: 640px; }
+  details:not(.mas) { max-width: 640px; }
 
-  /* En una sola línea: el próximo partido y la barra pasan a su propia columna */
-  .racha { grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1fr) 84px; align-items: center; }
-  .racha > small { grid-area: 1 / 3; margin: 0; font-size: 13px; }
-  .racha strong:first-child { grid-row: 1; }
-  .racha strong:last-child { grid-area: 1 / 4; }
-  .puesto { grid-template-columns: 32px minmax(0, 1fr) minmax(0, 1fr) 96px; align-items: center; }
-  .puesto .medidor { grid-area: 1 / 3; margin: 0; }
+  /* En una sola línea: el próximo partido y la barra pasan a su propia columna, si la lista ocupa todo el ancho */
+  .racha:not(.columnas *) {
+    grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1fr) 84px; align-items: center;
+    > small { grid-area: 1 / 3; margin: 0; font-size: 13px; }
+    > strong:first-child { grid-row: 1; }
+    > strong:last-child { grid-area: 1 / 4; }
+  }
+  .puesto:not(.columnas *) {
+    grid-template-columns: 32px minmax(0, 1fr) minmax(0, 1fr) 96px; align-items: center;
+    > .medidor { grid-area: 1 / 3; margin: 0; }
+  }
   form { max-width: 640px; }
 }
 @media (min-width: 1600px) {
@@ -553,9 +621,9 @@ form .grupo .nota { padding: 0; margin: 0; }
 }
 @media (hover: hover) {
   .fila:hover, tbody tr:hover { background: var(--barra); }
-  .dias button:hover, .ligas button:hover, .pestanas button:hover, nav a:hover { color: var(--texto); }
-  .ligas [aria-pressed=true]:hover, nav a[aria-current]:hover { color: var(--naranja); }
-  .segmento button:hover, .boton.suave:hover, select:hover, input:hover { border-color: var(--apagado); }
+  .dias > :hover, .ligas button:hover, .pestanas button:hover, nav a:hover, .estrella:hover { color: var(--texto); }
+  .ligas [aria-pressed=true]:hover, nav a[aria-current]:hover, .estrella[aria-pressed=true]:hover { color: var(--naranja); }
+  .segmento button:hover, .boton.suave:hover, .cuota:not([aria-pressed=true]):hover, select:hover, input:hover { border-color: var(--apagado); }
   .segmento [aria-pressed=true]:hover { border-color: var(--naranja); }
   .boton:not(.suave):hover { background: #ff9a6e; border-color: #ff9a6e; }
   button, select { cursor: pointer; }

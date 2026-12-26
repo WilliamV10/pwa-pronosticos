@@ -7,12 +7,15 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-LIGAS = ["E0", "SP1", "I1", "D1", "F1", "N1"]
+LIGAS = ["E0", "SP1", "I1", "D1", "F1", "N1", "P1", "E1", "B1", "SC0", "I2"]
 CSV, SALIDA = Path(os.environ.get("CSV", "csv")), Path(os.environ.get("SALIDA", "public/datos"))
 CUOTAS = ["AvgH", "AvgD", "AvgA", "Avg>2.5", "Avg<2.5"]
 REAL = ["FTHG", "FTAG", "HTHG", "HTAG", "HC", "AC", "HY", "AY"]
 TIROS = ["HS", "AS", "HST", "AST"]  # totales y a puerta; solo para las gráficas
 RHO, PRIMERA_MITAD = -0.10, 0.447
+# Lo que no se publica en una liga porque ahí acierta menos que decir siempre lo más común. "Ambos marcan" en la
+# Serie B: 49.2% contra 54.8% en 1,139 partidos, y por debajo en cada una de las tres temporadas medidas.
+SIN_PUBLICAR = {"I2": ["ambos"]}
 # columnas, vida media (días), encogimiento, dispersión, (local, visita), (ventaja, ventaja², goles), líneas
 CONTEOS = {
     "corners":   (["HC", "AC"], 150, 200, 0.015, (-0.047, 0.038), (0.152, -0.016, 0.045), (8.5, 9.5, 10.5)),
@@ -38,10 +41,18 @@ def leer(ruta):
     except UnicodeDecodeError:
         texto = crudo.decode("latin-1")
     df = pd.read_csv(StringIO(texto), on_bad_lines="skip").dropna(subset=["HomeTeam", "AwayTeam"])
-    df = df[df.columns.intersection(["Div", "Date", "Time", "HomeTeam", "AwayTeam"] + CUOTAS + REAL + TIROS)].copy()
-    hora = pd.to_datetime(df["Date"] + " " + df["Time"].fillna("15:00"), dayfirst=True, format="mixed")
+    # Si al archivo le falta una columna, queda vacía
+    df = df.reindex(columns=["Div", "Date", "Time", "HomeTeam", "AwayTeam"] + CUOTAS + REAL + TIROS)
+    hora = pd.to_datetime(df["Date"] + " " + df["Time"].astype(object).fillna("15:00"), dayfirst=True, format="mixed")
     df["inicio"] = hora.dt.tz_localize("Europe/London").dt.tz_convert("UTC")
     return df
+
+
+def con_clave(df, prefijo):
+    """Le pone a cada partido su id. En Escocia y en Bélgica un cruce se repite en la misma cancha: el segundo
+    lleva "-2". Los partidos tienen que venir en orden."""
+    vez = df.groupby(["HomeTeam", "AwayTeam"]).cumcount() + 1
+    return df.assign(clave=prefijo + df["HomeTeam"] + "-" + df["AwayTeam"] + vez.map(lambda n: f"-{n}" if n > 1 else ""))
 
 
 def sin_margen(cuotas):
@@ -150,11 +161,14 @@ def por_equipo(df):
     return equipos
 
 
-def cruces(df, local, visita):
-    """Los partidos entre los dos en las temporadas bajadas, del más nuevo al más viejo."""
-    x = df[df["HomeTeam"].isin([local, visita]) & df["AwayTeam"].isin([local, visita])].dropna(subset=REAL)
-    return [[f["inicio"].strftime("%Y-%m-%d"), f["HomeTeam"], *(int(f[c]) for c in ("FTHG", "FTAG")),
-             int(f["HC"] + f["AC"]), int(f["HY"] + f["AY"])] for _, f in x.sort_values("inicio", ascending=False).iterrows()]
+def anteriores(df, equipos, liga):
+    """Los partidos de esos equipos en las temporadas pasadas, del más viejo al más nuevo, para las gráficas. Cada uno:
+    fecha, local, visita y, primero lo del local, goles, goles de la 1.ª mitad, corners, amarillas, tiros y tiros a
+    puerta. Al final va la liga, si ese partido fue en otra."""
+    x = df[df["HomeTeam"].isin(equipos) | df["AwayTeam"].isin(equipos)].dropna(subset=REAL).sort_values("inicio")
+    return [[f["inicio"].strftime("%Y-%m-%d"), f["HomeTeam"], f["AwayTeam"],
+             *(int(f[c]) if pd.notna(f[c]) else None for c in REAL + TIROS), *([f["liga"]] if f["liga"] != liga else [])]
+            for _, f in x.iterrows()]
 
 
 def hechos(partidos, sede=None):
@@ -173,6 +187,8 @@ def registro(liga, f, conteos, equipos):
     r = pronosticar(f, conteos)
     if r is None:
         return None
+    for mercado in SIN_PUBLICAR.get(liga, []):
+        del r["p"][mercado]
     l, v = equipos.get(f["HomeTeam"], []), equipos.get(f["AwayTeam"], [])
     return {"liga": liga, "inicio": f["inicio"].strftime("%Y-%m-%dT%H:%MZ"),
             "local": f["HomeTeam"], "visita": f["AwayTeam"], **r,
@@ -227,45 +243,53 @@ def main():
     SALIDA.mkdir(parents=True, exist_ok=True)
     ruta = SALIDA / "historial.json"
     historial = json.loads(ruta.read_text("utf-8")) if ruta.exists() else {}
-    rachas, previos, proximos = [], {}, leer(CSV / "fixtures.csv")
+    rachas, bajadas, proximos = [], {}, leer(CSV / "fixtures.csv")
     for liga in LIGAS:
         archivos = [(t, CSV / t / f"{liga}.csv") for t in temporadas]
         jugados = pd.concat([leer(r).assign(t=t) for t, r in archivos if r.exists()], ignore_index=True)
         jugados = jugados[jugados["FTHG"].notna() & (jugados["inicio"] < ahora)]
-        actual = jugados[jugados["t"] == temporadas[0]]
+        nuevos = proximos[(proximos["Div"] == liga) & (proximos["inicio"] > ahora)].assign(t="")
+        temporada = pd.concat([jugados[jugados["t"] == temporadas[0]], nuevos]).sort_values("inicio", kind="stable")
+        temporada = con_clave(temporada, f"{liga}-{temporadas[0]}-")
+        actual, nuevos = temporada[temporada["t"] != ""], temporada[temporada["t"] == ""]
+        bajadas[liga] = jugados[jugados["t"] != temporadas[0]].assign(liga=liga), {*temporada["HomeTeam"], *temporada["AwayTeam"]}
         equipos = por_equipo(actual)
-        clave = lambda f: f"{liga}-{temporadas[0]}-{f['HomeTeam']}-{f['AwayTeam']}"
         calcular = lambda df, hasta: {n: ritmos(df, c[0], hasta, c[1], c[2]) for n, c in CONTEOS.items()}
         # Los jugados que no tienen pronóstico (la primera vez son todos; después, los de una ejecución
         # perdida) se reconstruyen solo con datos anteriores a cada día
-        faltan = actual[np.array([clave(f) not in historial for _, f in actual.iterrows()], bool)]
+        faltan = actual[~actual["clave"].isin(historial)]
         for dia, grupo in faltan.groupby(faltan["inicio"].dt.floor("D")):
             conteos = calcular(jugados[jugados["inicio"] < dia], dia)
             antes = {e: [x for x in xs if x[0] < f"{dia:%Y-%m-%d}"] for e, xs in equipos.items()}
             for _, f in grupo.iterrows():
                 r = registro(liga, f, conteos, antes)
                 if r:
-                    historial[clave(f)] = {**r, "reconstruido": True}
+                    historial[f["clave"]] = {**r, "reconstruido": True}
         for _, f in actual.iterrows():
-            h = historial.get(clave(f))
+            h = historial.get(f["clave"])
             if h:
                 h["real"] = resultado(f) or h["real"]
         conteos = calcular(jugados, ahora)
-        for _, f in proximos[(proximos["Div"] == liga) & (proximos["inicio"] > ahora)].iterrows():
+        for _, f in nuevos.iterrows():
             r = registro(liga, f, conteos, equipos)  # al empezar el partido queda congelado
             if r:
-                historial[clave(f)] = r
-                previos[clave(f)] = cruces(jugados, f["HomeTeam"], f["AwayTeam"])
+                historial[f["clave"]] = r
         rachas += [{"liga": liga, "equipo": e, "todos": hechos(xs), "casa": hechos(xs, "casa"),
                     "fuera": hechos(xs, "fuera"), "ultimos": xs} for e, xs in sorted(equipos.items())]
     escribir = lambda n, x: (SALIDA / n).write_text(json.dumps(x, ensure_ascii=False, separators=(",", ":")), "utf-8")
     generado = ahora.strftime("%Y-%m-%dT%H:%MZ")
-    futuros = [{"id": k, **h, "cruces": previos.get(k, [])} for k, h in historial.items() if pd.Timestamp(h["inicio"]) > ahora]
+    futuros = [{"id": k, **h} for k, h in historial.items() if pd.Timestamp(h["inicio"]) > ahora]
     escribir("historial.json", historial)
     futuros.sort(key=lambda h: (h["inicio"], h["id"]))
     escribir("pronosticos.json", {"generado": generado, "partidos": futuros})
     escribir("rachas.json", {"generado": generado, "equipos": rachas})
     escribir("aciertos.json", aciertos(historial))
+    # Un archivo por liga, que la app baja solo al ver gráficas. Un recién ascendido trae también lo que jugó en la
+    # otra división de su país ("E0" y "E1"), si se baja.
+    pais = lambda liga: liga.rstrip("0123456789")
+    for liga, (_, equipos) in bajadas.items():
+        antes = pd.concat([df for l, (df, _) in bajadas.items() if pais(l) == pais(liga)])
+        escribir(f"anteriores-{liga}.json", {"partidos": anteriores(antes, equipos, liga)})
     print(len(futuros), "partidos próximos,", sum(1 for h in historial.values() if h["real"]), "con resultado,",
           len(rachas), "equipos")
 
