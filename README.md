@@ -20,7 +20,7 @@ Cada vez trae los partidos de hoy y de los tres días que siguen, con una petici
 
 Algunos partidos salen antes de tener cuotas. Esos se ven sin porcentajes, con un enlace para comparar a los equipos, y se completan solos en una actualización posterior.
 
-Un partido deja de salir en la lista dos horas después de empezar, aunque los datos no se hayan actualizado.
+Un partido deja de salir en su día dos horas después de empezar, aunque los datos no se hayan actualizado, y pasa a la pestaña **Jugados**. Ahí están los de los últimos tres días con partidos: los que ya tienen resultado y los que lo están esperando, que el motor publica en `esperando` dentro de `pronosticos.json`.
 
 GitHub a veces atrasa varias horas las tareas programadas o se las salta. Por eso hay otras corridas de respaldo: el trabajo `revisar` mira qué tan viejos son los datos publicados y las deja seguir solo si hacen falta. En la pestaña Actions salen como completadas, con `publicar` omitido.
 
@@ -122,7 +122,13 @@ Se piden a ESPN desde el teléfono y solo al abrir esas pantallas:
 - **Partidos en la banca:** ESPN los pone en el historial con todo en cero. La app comprueba cada uno y no los cuenta.
 - **Minutos:** ESPN no los da en el historial, así que entrar de cambio cuenta como un partido.
 - **No es un pronóstico:** son cuentas de lo que ya pasó. El motor no usa datos de jugadores.
+- **Cuota justa:** suma un acierto y un fallo a lo que pasó, (veces + 1) / (partidos + 2). Así 10 de 10 da 1.09 y no 1.00, que diría que es seguro. No sale hasta saber si jugó en todos los partidos que se cuentan.
 - **No es un servicio oficial:** si deja de responder, esas pantallas lo avisan y el resto de la app sigue igual.
+
+## Rachas y mercados
+
+- **Los que juegan:** Rachas abre solo con los equipos que tienen un próximo partido publicado que cuenta para esa racha. Con "Todos los equipos" salen las demás.
+- **Marcas en Mercados:** en un partido terminado, ✓ o ✗ dice si se dio el lado que la app veía más probable, con la misma cuenta que Aciertos.
 
 ## Gráficas
 
@@ -137,8 +143,8 @@ Las dos temporadas anteriores van en un archivo por liga, `anteriores-E0.json` y
 | Probabilidad de cada cantidad | Cuántos goles, corners o amarillas espera la app |
 | Cómo vienen | Media de 5 partidos (de 10 si se ven más de 30), del dato elegido y de puntos: si suben o bajan |
 | Frente a su liga | En qué puesto está cada equipo en diez datos |
-| Cara a cara | Los cruces de liga de las últimas tres temporadas |
-| Últimos partidos y Entre ellos (en Resumen) | Los cinco más recientes de cada equipo y sus últimos cruces, si hay |
+| Cara a cara | Los cruces de liga de las últimas tres temporadas. En la computadora no sale si "Entre ellos" ya los muestra todos |
+| Últimos partidos y Entre ellos (en Resumen) | Los cinco más recientes de cada equipo y sus últimos cruces. En el teléfono se ve uno a la vez, con tres botones |
 | Tablero de marcadores (en Resumen) | Probabilidad de cada marcador, con el color de quien gana |
 | Dicho contra cumplido (en Aciertos) | Si los porcentajes de la app se cumplen, con el margen que explica el azar |
 | Cómo fue cambiando (en cada escenario y en tus picks) | Lo que se dio y lo que decía la app, partido a partido |

@@ -33,7 +33,7 @@ async function bajar(ruta) {
 async function cargar() {
   const [pronosticos, rachas, escenarios, nombres, escudos] = await Promise.all(
     ["datos/pronosticos.json", "datos/rachas.json", "escenarios.json", "equipos.json", "escudos.json"].map(bajar));
-  datos = { generado: new Date(pronosticos.generado), partidos: pronosticos.partidos, pendientes: pronosticos.pendientes ?? [], rachas: rachas.equipos, escenarios, nombres, escudos };
+  datos = { generado: new Date(pronosticos.generado), partidos: pronosticos.partidos, pendientes: pronosticos.pendientes ?? [], esperando: pronosticos.esperando ?? [], rachas: rachas.equipos, escenarios, nombres, escudos };
   aparte = {};
   cargadoEn = Date.now();
   resolverPicks();
@@ -61,9 +61,9 @@ function pedir(nombre) {
 // ---------- Pantallas ----------
 
 const estado = {
-  liga: "", dia: "resumen", parte: "resumen", parteEquipo: "racha", hechos: "todos", aciertos: "1X2", borrador: null, aviso: "",
+  liga: "", dia: "resumen", parte: "resumen", parteEquipo: "racha", hechos: "todos", aciertos: "1X2", recientes: "", borrador: null, aviso: "",
   graficas: { metrica: "goles", de: "total", cuantos: "10", lineas: {} },
-  rachas: { tipo: "", vista: "todos", liga: "", minimo: 5 },
+  rachas: { tipo: "", vista: "todos", liga: "", minimo: 5, juegan: "si" },
   ranking: { mercado: "ambos", liga: "" },
   ordenJugadores: "tiros", busqueda: "", buscado: "",
   jugador: { metrica: "tiros", cuantos: "10", cuenta: "", sede: "todos", lineas: {} },
@@ -170,7 +170,8 @@ function dibujar() {
   document.getElementById("generado").textContent = `Datos del ${cuando(datos.generado)}`;
   volver.hidden = SIN_VOLVER.includes(nombre) || !RUTAS[nombre];
   volver.href = `#/${pestana}`;
-  volver.lastChild.textContent = RUTAS[pestana][0];
+  // Con pasos atrás la flecha regresa a la pantalla anterior, que puede ser de otra pestaña
+  volver.lastChild.textContent = profundidad > 0 ? "Volver" : RUTAS[pestana][0];
   document.getElementById("nombre").hidden = !volver.hidden;
   for (const a of document.querySelectorAll("nav a")) {
     if (a.getAttribute("href") === `#/${pestana}`) a.setAttribute("aria-current", "page");
@@ -325,6 +326,8 @@ const ACCIONES = {
   "rachas-liga": x => { estado.rachas.liga = x; },
   "rachas-vista": x => { estado.rachas.vista = x; },
   "rachas-minimo": x => { estado.rachas.minimo = Number(x); },
+  "rachas-juegan": x => { estado.rachas.juegan = x; },
+  recientes: x => { estado.recientes = x; },
   "equipo-tipo": x => verEquipo(x),
   "equipo-vista": x => verEquipo(undefined, x),
   agregar: () => { estado.borrador.condiciones.push(condicionNueva(estado.borrador.mercado)); },

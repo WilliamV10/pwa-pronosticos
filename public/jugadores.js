@@ -2,7 +2,7 @@
 import { buscar, equipoDe, historial, jugo, LETRAS, plantilla } from "./espn.js";
 import { clave, evolucion, globo, grafica, lineas, media, nota, numeros, plano, seRotula, uno } from "./graficas.js";
 import { botones, contar, escudo, grupos, hermanas, ir, larga, menu, nombre, opciones, rotulo, tira, vacio, VISTAS } from "./piezas.js";
-import { cuotaJusta, fecha, html, laLiga, pct, seguidos, siglas, temporada } from "./textos.js";
+import { cuotaDeVeces, fecha, html, laLiga, pct, seguidos, siglas, temporada } from "./textos.js";
 
 export const pestanasRachas = abierta => hermanas([["rachas", "Rachas"], ["jugadores", "Jugadores"]], abierta);
 
@@ -145,7 +145,7 @@ function curva({ vistas }, g) {
     ${clave(series.map(s => ({ ...s, dato: `${pct(s.valores[i])} de ${s.n}` })))}
     ${lineas({ etiqueta: "Porcentaje por línea", eje: { desde: 0, hasta: 100, marcas: [0, 50, 100] }, sufijo: "%", corte: i, todos: true,
       series: series.map(s => ({ ...s, valores: s.valores.map(v => 100 * v) })), rotulos: todas,
-      globos: todas.map((x, k) => globo(`Más de ${x} ${que}`, [...series.map(s => [s.lado, s.nombre, `${pct(s.valores[k])} (${Math.round(s.valores[k] * s.n)} de ${s.n})`]), ["", "Cuota justa", cuotaJusta(series[0].valores[k])]])) })}
+      globos: todas.map((x, k) => globo(`Más de ${x} ${que}`, [...series.map(s => [s.lado, s.nombre, `${pct(s.valores[k])} (${Math.round(s.valores[k] * s.n)} de ${s.n})`]), ["", "Cuota justa", cuotaDeVeces(Math.round(series[0].valores[k] * series[0].n), series[0].n)]])) })}
     ${numeros("numeros-curva-jugador", ["Más de", ...series.map(s => s.nombre)], todas.map((x, k) => [x, ...series.map(s => pct(s.valores[k]))]))}`);
 }
 
@@ -189,7 +189,8 @@ export function jugador(d, id, titulo, g) {
       <div class="filtros">${botones("segmento", "jugador-sede", "Partidos que cuentan", VISTAS, g.sede)}
         ${menu("jugador-cuantos", "Partidos", opciones(CUANTOS, g.cuantos))}${menu("jugador-cuenta", "Cuentan", [opciones(cuentas, g.cuenta), torneos.length > 1 && grupos([["Un torneo", torneos.map(t => [t, t])]], g.cuenta)])}</div>
       <div class="linea"><label for="linea">Más de</label><output id="linea-leida" class="vivo" for="linea"><b>${linea}</b> ${que}<span>Pasó en <b>${pasaron} de ${n}</b>${
-        n > 0 && pasaron > 0 && html`, cuota justa <b>${cuotaJusta(pasaron / n)}</b>`}</span></output>
+        // Mientras llega lo que falta el número se mueve, así que la cuota espera
+        pasaron > 0 && estado === "listo" && !revisando && html`, cuota justa <b>${cuotaDeVeces(pasaron, n)}</b>`}</span></output>
         <input type="range" id="linea" data-accion="jugador-linea" min="${minima}" max="${maxima}" step="1" value="${linea}"></div></div>
     <div class="vivo" id="graficas-vivo">
       ${estado === "previa" && nota("Buscando también la temporada pasada…")}
@@ -207,7 +208,7 @@ export function jugador(d, id, titulo, g) {
         <section>${rotulo("Puntería", contar(tiros, "tiro", "tiros"))}${tira([["A puerta", tiros ? pct(puerta / tiros) : "–", `${puerta} de ${tiros} tiros`],
           ["Es gol", tiros ? pct(goles / tiros) : "–", `${goles} de ${tiros} tiros`], ["Sin tirar", vistas.filter(f => !f.tiros).length, `de ${contar(n, "partido", "partidos")}`]])}</section>
       </div>
-      ${nota(`Es lo que ya pasó, no un pronóstico${n < 20 ? `, y son solo ${contar(n, "partido", "partidos")}` : ""}. ESPN no dice cuántos minutos jugó: cuenta igual si entró de cambio.${
+      ${nota(`Es lo que ya pasó, no un pronóstico${n < 20 ? `, y son solo ${contar(n, "partido", "partidos")}` : ""}. La cuota justa suma un acierto y un fallo, para que pocos partidos no parezcan algo seguro. ESPN no dice cuántos minutos jugó: cuenta igual si entró de cambio.${
         banca ? ` No cuenta ${contar(banca, "partido", "partidos")} en que se quedó en la banca.` : ""}`)}`}
     </div>`;
 }

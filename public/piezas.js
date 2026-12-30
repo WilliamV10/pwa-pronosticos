@@ -1,6 +1,6 @@
 // Piezas de HTML que comparten las pantallas y las gráficas.
 import { siguiente } from "./rachas.js";
-import { contarRacha, cuotaJusta, hora, html, iniciales } from "./textos.js";
+import { contarRacha, cuotaJusta, hora, html, iniciales, LIGAS } from "./textos.js";
 
 export const ir = (...partes) => `#/${partes.map(encodeURIComponent).join("/")}`;
 export const nombre = (d, equipo) => d.nombres[equipo] ?? equipo;
@@ -103,6 +103,11 @@ export const partido = (d, p, aparte) => {
       <div><dt>${texto}</dt><dd>${cifra(x)}</dd></div>`)}</dl>`}
   </a></li>`;
 };
+
+// Uno que ya se jugó: el marcador, o que todavía falta el resultado.
+export const filaJugado = (d, p) => html`<li><a class="fila jugado" href="${ir("partido", p.id)}">
+  <span><b>${duelo(d, p)}</b> <small>${LIGAS[p.liga]}${p.real && ` · ${p.real.corners} corners, ${p.real.amarillas} amarillas`}</small></span>
+  <strong>${p.real ? p.real.goles.join("–") : html`<small>Esperando el resultado</small>`}</strong></a></li>`;
 
 // Un partido en una sola línea, ordenado por lo que da la app a un mercado.
 export const puesto = (d, p, x, texto, primero) => html`<li><a class="fila puesto" href="${ir("partido", p.id)}">${primero}

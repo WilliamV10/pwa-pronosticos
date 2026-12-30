@@ -1,18 +1,18 @@
 // El HTML de cada pantalla. Reciben los datos ya cargados ("d") y lo elegido; no tocan el documento.
-import { cumple, historialDe, probabilidad, revisar } from "./escenarios.js";
+import { cumple, historialDe, probabilidad, revisar, seDio } from "./escenarios.js";
 import { acumulado, calibracion, delEquipo, duelo as enfrentar, enlaceComparar, filasDe, forma, recientes, tablero } from "./graficas.js";
 import { jugadoresDe, pestanasRachas } from "./jugadores.js";
 import { clavePick } from "./picks.js";
 import {
-  botones, cifra, circulo, conPestanas, contar, duelo, escudo, esFavorito, estrella, filaRacha, grupos, idDe, ir, larga, medidor, menu, nombre,
+  botones, cifra, circulo, conPestanas, contar, duelo, escudo, esFavorito, estrella, filaJugado, filaRacha, grupos, idDe, ir, larga, medidor, menu, nombre,
   opciones, partido, pocosDatos, proximoDe, puesto, rotulo, sinDatos, sinPartidos, tira, titulo, unoEquisDos, vacio, VISTAS,
 } from "./piezas.js";
 import { filaPick, pestanasPicks } from "./mis-picks.js";
-import { paso, rachaDe } from "./rachas.js";
+import { paso, rachaDe, siguiente } from "./rachas.js";
 import { resumen } from "./resumen.js";
 import {
   contarRacha, cuando, cuotaJusta, dia, diaCorto, fecha, fraseRacha, hora, html, laLiga, LIGAS, MERCADOS, nombreMercado, nombreRacha,
-  pct, RACHAS, seguidos, SIGLAS, TIPOS,
+  pct, RACHAS, seguidos, SIGLAS, temporada, TIPOS,
 } from "./textos.js";
 
 // ---------- Partidos ----------
@@ -24,26 +24,56 @@ const sinPartidosDe = liga => `No hay partidos de ${liga === FAVORITOS ? "tus eq
 
 // Los que ya se jugaron se van: quedan los de las últimas dos horas, que siguen en la cancha, y los que faltan.
 const DURA = 2 * 36e5;
+
+// Los de los últimos tres días con partidos, del más nuevo al más viejo: los que tienen resultado salen de las rachas y
+// los que todavía no, de "esperando". El id se arma igual que en con_clave() del motor.
+const DIAS_JUGADOS = 3;
+function jugados(d) {
+  const desde = new Date(d.ahora - 10 * 864e5).toISOString().slice(0, 10);
+  const conResultado = d.rachas.flatMap(e => e.ultimos.map((f, i) => ({ f, i })).filter(({ f }) => f[2] === "casa" && f[0] >= desde).map(({ f, i }) => {
+    const [dia, visita, , gl, gv, , corners, amarillas] = f, vez = e.ultimos.slice(0, i + 1).filter(x => x[1] === visita && x[2] === "casa").length;
+    const t = temporada(dia), id = `${e.liga}-${t.slice(2, 4)}${t.slice(5)}-${e.equipo}-${visita}${vez > 1 ? `-${vez}` : ""}`;
+    return { id, dia, liga: e.liga, local: e.equipo, visita, real: { goles: [gl, gv], corners, amarillas } };
+  }));
+  const hay = new Set(conResultado.map(p => p.id));
+  const sinResultado = [...d.esperando, ...d.partidos].filter(p => d.ahora - new Date(p.inicio) >= DURA && !hay.has(p.id))
+    .map(({ id, inicio, liga, local, visita }) => ({ id, dia: inicio.slice(0, 10), liga, local, visita, real: null }));
+  const lista = [...conResultado, ...sinResultado], dias = [...new Set(lista.map(p => p.dia))].sort().slice(-DIAS_JUGADOS);
+  return lista.filter(p => dias.includes(p.dia)).sort((a, b) => b.dia.localeCompare(a.dia) || nombre(d, a.local).localeCompare(nombre(d, b.local)));
+}
+
 export function partidos(d, { liga, dia: elegido }) {
   const vigentes = [...d.partidos, ...d.pendientes].filter(p => d.ahora - new Date(p.inicio) < DURA).sort((a, b) => a.inicio.localeCompare(b.inicio));
   const lista = vigentes.filter(deLiga(d, liga));
   const dias = Map.groupBy(lista, p => new Date(p.inicio).toDateString());
-  const pestanas = [d.proximos.length && ["resumen", "Resumen"], ...[...dias].map(([k, x]) => [k, diaCorto(new Date(x[0].inicio), d.ahora)])].filter(Boolean);
+  const yaJugados = jugados(d);
+  const pestanas = [d.proximos.length && ["resumen", "Resumen"], ...[...dias].map(([k, x]) => [k, diaCorto(new Date(x[0].inicio), d.ahora)]),
+    yaJugados.length && ["jugados", "Jugados"]].filter(Boolean);
   // Si el día elegido no tiene partidos de esta liga, se abre el del próximo partido.
   const proximo = lista.find(p => new Date(p.inicio) > d.ahora) ?? lista[0];
   const abierto = pestanas.some(([k]) => k === elegido) ? elegido : proximo && new Date(proximo.inicio).toDateString();
   const encabezado = pestanas.length ? html`<h1 class="oculto">Partidos</h1>${botones("dias", "dia", "Día", pestanas, abierto)}` : titulo("Partidos");
   if (abierto === "resumen") return html`${encabezado}${resumen(d)}`;
 
+  const deJugados = abierto === "jugados", cuentan = deJugados ? yaJugados : vigentes;
   const delDia = dias.get(abierto) ?? [], favoritos = delDia.filter(p => esFavorito(d, p));
   const grupo = (icono, texto, x, aparte) => x.length > 0 && html`<section class="liga"><h2>${icono}${texto} <small>${x.length}</small></h2>
     <ul class="lista doble">${x.map(p => partido(d, p, aparte && LIGAS[p.liga]))}</ul></section>`;
-  return html`${encabezado}
-    <div class="ligas" role="group" aria-label="Liga">${["", FAVORITOS, ...Object.keys(LIGAS)].map(k => {
-      const n = vigentes.filter(deLiga(d, k)).length;
+  const filtro = html`<div class="ligas" role="group" aria-label="Liga">${["", FAVORITOS, ...Object.keys(LIGAS)].map(k => {
+      const n = cuentan.filter(deLiga(d, k)).length;
       return html`<button type="button" id="liga-${k}" data-accion="liga" data-valor="${k}" aria-pressed="${String(k === liga)}"${!n && html` class="sin"`}>
         ${circulo(k ? SIGLAS[k] ?? k : n)}${k === FAVORITOS ? "Favoritos" : k ? LIGAS[k].replace(" League", "") : "Todas"}</button>`;
-    })}</div>
+    })}</div>`;
+  if (deJugados) {
+    const suyos = [...Map.groupBy(yaJugados.filter(deLiga(d, liga)), p => p.dia)];
+    return html`${encabezado}${filtro}
+      ${suyos.map(([k, x]) => html`<section>${rotulo(dia(new Date(`${k}T12:00`)), contar(x.length, "partido", "partidos"))}
+        <ul class="lista doble">${x.map(p => filaJugado(d, p))}</ul></section>`)}
+      ${suyos.length ? html`<p class="nota">Toca un partido para ver qué daba la app y en qué acertó.</p>`
+        : vacio(`No hay partidos recientes de ${liga === FAVORITOS ? "tus equipos" : laLiga(liga)}.`, "Aquí salen los de los últimos tres días con partidos.")}`;
+  }
+  return html`${encabezado}
+    ${filtro}
     ${delDia.length > 0 && html`${rotulo(dia(new Date(delDia[0].inicio)), contar(delDia.length, "partido", "partidos"))}
       ${grupo(circulo(FAVORITOS), "Tus favoritos", favoritos, true)}
       ${Object.keys(LIGAS).map(k => grupo(circulo(SIGLAS[k]), LIGAS[k], delDia.filter(p => p.liga === k && !favoritos.includes(p))))}`}
@@ -69,8 +99,10 @@ function tusEquipos(d) {
 // partido, cada uno es un botón para guardarlo en tus picks.
 function dosLados(d, p, encabezado, [si, no], filas) {
   const abierto = new Date(p.inicio) > d.ahora, guardados = new Set(d.picks.map(clavePick));
-  const celda = (mercado, y, entero) => {
-    const texto = html`${entero}% <small>${cuotaJusta(y)}</small>`, clave = clavePick({ partido: p.id, mercado });
+  const celda = (mercado, y, entero, ok = null) => {
+    const clave = clavePick({ partido: p.id, mercado });
+    const texto = html`${ok !== null && html`<i class="marca ${ok ? "si" : "no"}" role="img" aria-label="${ok ? "Se dio" : "No se dio"}">${ok ? "✓" : "✗"}</i>`}${
+      entero}% <small>${cuotaJusta(y)}</small>`;
     return abierto ? html`<td><button type="button" class="cuota${y >= 0.5 && " mayor"}" id="${idDe("pick", mercado)}" data-accion="pick" data-valor="${clave}"
       aria-pressed="${String(guardados.has(clave))}" aria-label="${nombreMercado(mercado)}, ${entero}%, justa ${cuotaJusta(y)}">${texto}</button></td>`
       : html`<td${y >= 0.5 && html` class="mayor"`}>${texto}</td>`;
@@ -82,7 +114,9 @@ function dosLados(d, p, encabezado, [si, no], filas) {
     <thead><tr><th scope="col">${encabezado}</th><th scope="col">${si}</th><th scope="col">${no}</th></tr></thead>
     <tbody>${filas.map(([texto, mercado, contrario = `no ${mercado}`]) => {
       const x = p.p[mercado], entero = Math.round(100 * x);
-      return html`<tr><th scope="row">${texto}</th>${x === undefined ? html`<td colspan="2">${sinDatos}</td>` : [celda(mercado, x, entero), celda(contrario, 1 - x, 100 - entero)]}</tr>`;
+      // Con el resultado, la marca va en el lado que la app veía más probable. Es la misma cuenta que en Aciertos.
+      const [a, b] = !p.real || x === undefined ? [] : x >= 0.5 ? [seDio(mercado, p.real)] : [undefined, seDio(contrario, p.real)];
+      return html`<tr><th scope="row">${texto}</th>${x === undefined ? html`<td colspan="2">${sinDatos}</td>` : [celda(mercado, x, entero, a), celda(contrario, 1 - x, 100 - entero, b)]}</tr>`;
     })}</tbody></table></section>`;
 }
 
@@ -100,7 +134,7 @@ const espejo = (local, visita, filas) => html`<table class="espejo">
 const celdaRacha = (n, [veces, racha]) => html`<td${Math.abs(racha) >= 5 && html` class="mayor"`}>${
   racha > 0 ? seguidos(racha) : racha < 0 ? `${-racha} sin` : "–"} <small>${veces} de ${n}</small></td>`;
 
-export function detalle(d, p, { parte, hechos: vista, graficas, ordenJugadores }) {
+export function detalle(d, p, { parte, hechos: vista, graficas, ordenJugadores, recientes: deQuien }) {
   const [local, visita] = [nombre(d, p.local), nombre(d, p.visita)];
   const inicio = new Date(p.inicio), suyos = d.picks.filter(x => x.partido === p.id);
   const lineas = (base, cifras, sufijo = "") => cifras.map(x => [x + sufijo, base + String(x).replace(".", "")]);
@@ -119,12 +153,13 @@ export function detalle(d, p, { parte, hechos: vista, graficas, ordenJugadores }
       ${estrella(d, p.local)}${estrella(d, p.visita)}
       ${p.real && html`<p class="final">Terminó ${p.real.goles.join("-")}, con ${p.real.corners} corners y ${
         p.real.amarillas} amarillas. El pronóstico es el de antes del partido.</p>`}
+      ${!p.real && inicio <= d.ahora && html`<p class="final">Ya empezó. El resultado sale cuando llegue a los datos.</p>`}
     </div>
     ${suyos.length > 0 && html`<section>${rotulo("Tus picks en este partido", suyos.length)}<ul class="lista doble">${suyos.map(x => filaPick(d, x))}</ul></section>`}
     ${conPestanas("parte", "Partes del partido", [
       ["resumen", "Resumen", html`
         <section>${rotulo("Pronóstico 1X2")}${unoEquisDos(p.p, [`Gana ${local}`, "Empate", `Gana ${visita}`], true)}</section>
-        ${recientes(d, p, hasta)}
+        ${recientes(d, p, hasta, deQuien)}
         <section>${rotulo("Marcadores más probables")}<ul class="casillas">${p.marcadores.map(([texto, x]) => html`
           <li><b>${texto}</b> <small>${pct(x)}</small></li>`)}</ul>${tablero(p, local, visita)}</section>
         <section>${rotulo("Lo esperado por equipo")}${espejo(local, visita, [["Goles", goles, 4], ["Corners", corners, 10], ["Amarillas", amarillas, 4]])}</section>
@@ -133,7 +168,8 @@ export function detalle(d, p, { parte, hechos: vista, graficas, ordenJugadores }
         ${rotulo("Gráficas")}${sedes("graficas-sede")}
         ${enfrentar(d, { liga: p.liga, equipos: [p.local, p.visita], partido: p, hasta }, graficas, vista)}`],
       ["mercados", "Mercados", html`
-        <p class="nota">${inicio > d.ahora && "Toca un porcentaje para guardarlo en tus picks. "}Junto a cada uno va su cuota justa: 1 dividido entre la probabilidad.</p>
+        <p class="nota">${inicio > d.ahora && "Toca un porcentaje para guardarlo en tus picks. "}Junto a cada uno va su cuota justa: 1 dividido entre la probabilidad.${
+          p.real && " La marca dice si se dio el lado que la app veía más probable."}</p>
         ${mercados("Resultado", ["Sí", "No"], [[`Gana ${local}`, "1", "X2"], ["Empate", "X", "12"], [`Gana ${visita}`, "2", "1X"]])}
         ${mercados("Goles", ["Más", "Menos"], [...lineas("mas", [1.5, 2.5, 3.5]), ...lineas("mitad", [0.5, 1.5], " en la 1.ª mitad")])}
         ${mercados("Quién marca", ["Sí", "No"], [["Ambos", "ambos"], [local, "marca_local"], [visita, "marca_visita"]])}
@@ -242,11 +278,11 @@ export function escenario(d, e, historial, propio) {
 
 const LIGAS_FILTRO = [["", "Todas"], [FAVORITOS, "★ Tus favoritos"], ...Object.entries(LIGAS)];
 
-export function rachas(d, { tipo, vista, liga, minimo }) {
+export function rachas(d, { tipo, vista, liga, minimo, juegan }) {
   const tipos = tipo ? [tipo] : TIPOS.map(t => t[0]);
   const lista = d.rachas.filter(e => (liga === FAVORITOS ? d.favoritos.has(e.equipo) : !liga || e.liga === liga))
     .flatMap(e => tipos.map(t => ({ e, tipo: t, ...rachaDe(e[vista], t) })))
-    .filter(r => r.seguidos >= minimo)
+    .filter(r => r.seguidos >= minimo && (!juegan || siguiente(d.porJugar, r.e, r.tipo, vista).p))
     .sort((a, b) => b.seguidos - a.seguidos || b.veces / b.n - a.veces / a.n || a.e.equipo.localeCompare(b.e.equipo));
   return html`
     ${pestanasRachas("rachas")}
@@ -254,10 +290,12 @@ export function rachas(d, { tipo, vista, liga, minimo }) {
       ${menu("rachas-tipo", "Racha", [html`<option value="">Todas</option>`, grupos(RACHAS, tipo)])}
       ${menu("rachas-liga", "Liga", opciones(LIGAS_FILTRO, liga))}
       ${menu("rachas-minimo", "Seguidos", opciones(Array.from({ length: 14 }, (_, i) => [i + 2, `${i + 2} o más`]), minimo))}
+      ${botones("segmento", "rachas-juegan", "Equipos", [["si", "Los que juegan"], ["", "Todos los equipos"]], juegan)}
       ${botones("segmento", "rachas-vista", "Partidos que cuentan", VISTAS, vista)}
     </div>
     ${rotulo("Rachas en curso", contar(lista.length, "racha", "rachas"))}
     ${lista.length ? larga("mas-rachas", lista.map(r => filaRacha(d, r, vista)), 50)
+      : juegan ? vacio("Ningún equipo con una racha así juega en los próximos días.", "Elige “Todos los equipos” o baja el mínimo de partidos seguidos.")
       : vacio("Ningún equipo tiene una racha así.", "Baja el mínimo de partidos seguidos o cambia los filtros.")}`;
 }
 

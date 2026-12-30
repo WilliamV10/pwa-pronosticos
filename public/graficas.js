@@ -295,29 +295,34 @@ function enLaLiga(d, liga, lados, hasta) {
 }
 
 // Los últimos partidos de cada equipo y los que jugaron entre ellos. Salen de lo que ya se bajó, sin pedir nada más.
+// En el teléfono se ve una de las tres listas, la del botón; en pantallas anchas, todas.
 const RECIENTES = 5;
-export function recientes(d, { liga, local, visita }, hasta) {
+export function recientes(d, { liga, local, visita }, hasta, elegido) {
   const lados = [[local, "uno"], [visita, "dos"]].map(([equipo, lado]) => ladoDe(d, { liga, equipo, lado, sede: "todos", hasta }, { cuantos: RECIENTES }));
   const fila = f => html`<tr><td>${ficha(f)}</td><th scope="row">${nombre(d, f[1])} <small>${fecha(f[0])} · ${f[2]}${f[15] && `, ${LIGAS[f[15]]}`}</small></th>
     <td class="mayor">${f[3]}–${f[4]}</td><td>${f[6]}</td><td>${f[7]}</td></tr>`;
   const tabla = filas => html`<table class="numeros recientes"><thead><tr><td></td><th scope="col">Rival</th><th scope="col">Goles</th><th scope="col">Cor</th><th scope="col">Am</th></tr></thead>
     <tbody>${filas.map(fila)}</tbody></table>`;
   const cruces = lados[0].todas.filter(f => f[1] === visita).length;
-  return html`<section>${rotulo("Últimos partidos", "de liga")}<div class="par">${lados.map(l => {
+  // Mientras no se elija nada se abren los cruces, si hay o si todavía se están buscando.
+  const abierto = elegido || (cruces || d.anteriores === undefined ? "cruces" : "uno");
+  return html`<div class="recientes-de ${abierto}"><section>${rotulo("Últimos partidos", "de liga")}
+    ${botones("segmento", "recientes", "De quién", [["cruces", "Entre ellos"], ...lados.map(l => [l.lado, l.nombre])], abierto)}<div class="par">${lados.map(l => {
       const [primeros, resto] = [l.todas.slice(-RECIENTES), l.todas.slice(-2 * RECIENTES, -RECIENTES)].map(x => x.toReversed());
       return html`<div class="lado ${l.lado}">${encabezado(d, l)}${primeros.length ? tabla(primeros) : nota("Todavía no hay partidos suyos en los datos.")}
         ${resto.length > 0 && html`<details class="mas" id="recientes-${l.lado}"><summary>Ver ${resto.length} más</summary>${tabla(resto)}</details>`}</div>`;
     })}</div>${nota(`Goles del equipo primero; corners y amarillas, de los dos. ${CLAVE_FICHAS}`)}</section>
-    ${cruces > 0 && caraACara(d, lados, "Entre ellos", RECIENTES)}`;
+    ${caraACara(d, lados, "Entre ellos", RECIENTES)}</div>`;
 }
 
 // Los cruces de tres temporadas, vistos desde el primer equipo.
 function caraACara(d, [a, b], titulo = "Cara a cara", tope = Infinity) {
   const cruces = a.todas.filter(f => f[1] === b.equipo).toReversed(), n = cruces.length;
-  if (!n) return grafica("cruces", "Cara a cara", "", nota(d.anteriores === undefined ? "Buscando los cruces anteriores…" : "No se han cruzado en las últimas tres temporadas."));
+  if (!n) return grafica("cruces", titulo, "", nota(d.anteriores === undefined ? "Buscando los cruces anteriores…" : "No se han cruzado en las últimas tres temporadas."));
   const cuantos = prueba => cruces.filter(([, , , favor, contra]) => prueba(favor, contra)).length;
   const [ga, gb] = [cuantos((x, y) => x > y), cuantos((x, y) => x < y)];
-  return grafica("cruces", titulo, contar(n, "partido", "partidos"), html`
+  // En pantallas anchas no se repite el de Gráficas si "Entre ellos" ya los muestra todos.
+  return grafica(tope === Infinity && n <= RECIENTES ? "cruces pocos" : "cruces", titulo, contar(n, "partido", "partidos"), html`
     <div class="barra" aria-hidden="true">${[["uno", ga], ["equis", n - ga - gb], ["dos", gb]].map(([lado, x]) => x > 0 && html`<i class="${lado}" style="flex-grow:${x}"></i>`)}</div>
     <dl class="tercios resultado">${[["uno", `Ganó ${a.nombre}`, ga], ["equis", "Empate", n - ga - gb], ["dos", `Ganó ${b.nombre}`, gb]].map(([lado, texto, x]) => html`
       <div class="${lado}"><dt>${texto}</dt><dd>${x}</dd></div>`)}</dl>

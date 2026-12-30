@@ -83,6 +83,8 @@ export const contarRacha = (n, tipo, vista = "todos") => `${seguidos(n)}${LUGAR[
 
 export const pct = x => `${Math.round(100 * x)}%`;
 export const cuotaJusta = x => (x > 0 ? (1 / x).toFixed(2) : "–");
+// La cuota justa de algo que pasó "veces" de n. Suma un acierto y un fallo (regla de Laplace): 10 de 10 da 1.09 y no 1.00.
+export const cuotaDeVeces = (veces, n) => cuotaJusta((veces + 1) / (n + 2));
 // Ganancia o pérdida: el signo va siempre, para no depender del color.
 export const conSigno = x => (Math.abs(x) < 0.005 ? "0.00" : `${x > 0 ? "+" : "−"}${Math.abs(x).toFixed(2)}`);
 

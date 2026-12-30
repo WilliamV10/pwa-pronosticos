@@ -106,7 +106,7 @@ h1, .dias > * { font-size: 26px; font-weight: 800; line-height: 1.15; letter-spa
 .rotulo { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 20px var(--m) 11px; }
 .rotulo h2 { letter-spacing: .14em; }
 .rotulo a { margin: -14px 0; padding: 14px 0; color: var(--naranja); text-decoration: none; }
-section + section > .rotulo:first-child { margin-top: 4px; border-top: 1px solid var(--borde); }
+section + section > .rotulo:first-child, section + .recientes-de > section:first-child > .rotulo, .recientes-de + section > .rotulo { margin-top: 4px; border-top: 1px solid var(--borde); }
 
 .lista { border-bottom: 1px solid var(--linea); }
 .lista > li { border-top: 1px solid var(--linea); }
@@ -173,6 +173,9 @@ section + section > .rotulo:first-child { margin-top: 4px; border-top: 1px solid
 .partido .hora small { display: block; font: inherit; font-size: 10px; line-height: 1.5; color: var(--apagado); }
 .partido time + small { margin-top: 5px; color: var(--suave); }
 .partido .aparte { margin-bottom: 7px; }
+.jugado { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.jugado strong { font-size: 18px; }
+.jugado strong small { max-width: 80px; margin: 0; line-height: 1.4; }
 h3 { display: grid; gap: 6px; font-size: 14px; font-weight: 600; line-height: 20px; }
 h3 span { display: flex; align-items: center; gap: 8px; }
 h3 .circulo { width: 24px; height: 24px; font-size: 9px; }
@@ -273,6 +276,7 @@ td.mayor { font-weight: 600; color: var(--texto); }
 .lados th[scope=col]:first-child { letter-spacing: .14em; }
 .lados :is(th, td):not(:first-child) { width: 31%; }
 .lados td small { display: inline-block; min-width: 36px; }
+.lados .marca { width: 16px; height: 16px; margin-right: 7px; font-size: 11px; }
 /* Antes del partido, cada porcentaje es un botón para guardarlo en tus picks */
 .guardar tr > td { padding: 4px 0 4px 8px; }
 .guardar tr > td:last-child { padding-right: var(--m); }
@@ -334,6 +338,14 @@ abbr { text-decoration: none; }
 input[type=search] { appearance: none; }
 .sin-cuotas { margin-top: 8px; font-size: 12px; color: var(--tenue); }
 
+/* Últimos partidos y Entre ellos: en el teléfono, solo lo del botón elegido */
+.recientes-de .segmento { padding: 0 var(--m) 14px; }
+.recientes-de .segmento button { min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
+.recientes-de:not(.cruces) > .cruces, .recientes-de.cruces > section:first-child > :is(.par, .nota),
+.recientes-de.uno .lado.dos, .recientes-de.dos .lado.uno, .recientes-de .lado > h3 { display: none; }
+.recientes-de .lado + .lado { margin: 0; padding: 0; border: 0; }
+.recientes-de.cruces > section:first-child { border-bottom: 0; }
+.recientes-de > .cruces > .rotulo { padding-top: 6px; border-top: 0; }
 .recientes tr > :first-child { width: calc(var(--m) + 26px); }
 .recientes :is(th[scope=row], th:nth-child(2)) { text-align: left; }
 .recientes th[scope=row] { line-height: 1.3; }
@@ -539,6 +551,7 @@ details .numeros tr > :last-child { padding-right: 8px; }
 
 .filtros { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; padding: 0 var(--m) 18px; }
 .filtros .segmento, .filtros .campo:first-child { grid-column: 1 / -1; }
+.dias + .filtros { padding-top: 18px; }
 .filtros .campo:first-child:nth-last-child(2) { grid-column: auto; } /* si son dos, van lado a lado */
 .campo { display: grid; gap: 6px; min-width: 0; }
 select, input {
@@ -629,6 +642,12 @@ form .grupo .nota { padding: 0; margin: 0; }
   .mandos .filtros { grid-template-columns: 1fr 1fr; }
   .filtros > .segmento:nth-last-child(3) { grid-column: 1 / -1; }
   .lado + .lado { margin: 0; padding: 0; border: 0; }
+  .recientes-de .segmento, .parte.graficas .pocos { display: none; }
+  .recientes-de:not(.cruces) > .cruces, .recientes-de.cruces > section:first-child > .nota { display: block; }
+  .recientes-de.cruces > section:first-child > .par { display: grid; }
+  .recientes-de.uno .lado.dos, .recientes-de.dos .lado.uno { display: block; }
+  .recientes-de .lado > h3 { display: flex; }
+  .recientes-de > .cruces > .rotulo { padding-top: 20px; border-top: 1px solid var(--borde); }
   .plano { height: 190px; }
   .calibracion { height: 340px; }
   details:not(.mas) { max-width: 640px; }

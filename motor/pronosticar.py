@@ -329,7 +329,10 @@ def main():
     futuros = [{"id": k, **h} for k, h in historial.items() if pd.Timestamp(h["inicio"]) > ahora]
     escribir("historial.json", historial)
     futuros.sort(key=lambda h: (h["inicio"], h["id"]))
-    escribir("pronosticos.json", {"generado": generado, "partidos": futuros,
+    # Los que ya empezaron y todavía no traen resultado: la app los muestra en "Jugados" mientras llega
+    esperando = [{"id": k, **{c: h[c] for c in ("liga", "inicio", "local", "visita")}} for k, h in historial.items()
+                 if not h["real"] and pd.Timedelta(0) <= ahora - pd.Timestamp(h["inicio"]) < pd.Timedelta(days=4)]
+    escribir("pronosticos.json", {"generado": generado, "partidos": futuros, "esperando": esperando,
                                   "pendientes": sorted(pendientes, key=lambda x: x["inicio"])})
     escribir("rachas.json", {"generado": generado, "equipos": rachas})
     escribir("aciertos.json", aciertos(historial))
