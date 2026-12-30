@@ -5,8 +5,8 @@ import { botones, contar, escudo, ir, menu, nombre, opciones, rotulo, tira } fro
 import { conSigno, cuotaJusta, fecha, html, laLiga, LIGAS, pct, seguidos, siglas, temporada } from "./textos.js";
 
 const sumar = lista => lista.reduce((a, b) => a + b, 0);
-const media = lista => (lista.length ? sumar(lista) / lista.length : null);
-const uno = x => (x === null ? "–" : x.toFixed(1));
+export const media = lista => (lista.length ? sumar(lista) / lista.length : null);
+export const uno = x => (x === null ? "–" : x.toFixed(1));
 
 // ---------- Qué se cuenta ----------
 
@@ -79,18 +79,18 @@ function ladoDe(d, { liga, equipo, lado, sede, hasta }, { cuantos }) {
 
 // ---------- Piezas ----------
 
-const globo = (titulo, filas) => JSON.stringify([titulo, filas.filter(Boolean)]);
-const plano = (clase, etiqueta, contenido) => html`<div class="plano ${clase}" tabindex="0" role="group" aria-label="${etiqueta}. Usa las flechas para recorrerla.">${contenido}</div>`;
-const grafica = (clave, nombreDe, dato, contenido) => html`<section class="grafica ${clave}">${rotulo(nombreDe, dato)}${contenido}</section>`;
-const nota = texto => html`<p class="nota">${texto}</p>`;
+export const globo = (titulo, filas) => JSON.stringify([titulo, filas.filter(Boolean)]);
+export const plano = (clase, etiqueta, contenido) => html`<div class="plano ${clase}" tabindex="0" role="group" aria-label="${etiqueta}. Usa las flechas para recorrerla.">${contenido}</div>`;
+export const grafica = (clave, nombreDe, dato, contenido) => html`<section class="grafica ${clave}">${rotulo(nombreDe, dato)}${contenido}</section>`;
+export const nota = texto => html`<p class="nota">${texto}</p>`;
 
 // Lo mismo que la gráfica, en números: para copiarlo o para quien use lector de pantalla.
-const numeros = (id, encabezados, filas) => html`<details id="${id}"><summary>Ver en números</summary><table class="numeros">
+export const numeros = (id, encabezados, filas) => html`<details id="${id}"><summary>Ver en números</summary><table class="numeros">
   <thead><tr>${encabezados.map(x => html`<th scope="col">${x}</th>`)}</tr></thead>
   <tbody>${filas.map(([primera, ...resto]) => html`<tr><th scope="row">${primera}</th>${resto.map(x => html`<td>${x}</td>`)}</tr>`)}</tbody>
 </table></details>`;
 
-const clave = series => html`<ul class="clave">${series.map(s => html`<li><i class="trazo ${s.lado}${s.punteada && " punteada"}"></i>${s.nombre}${
+export const clave = series => html`<ul class="clave">${series.map(s => html`<li><i class="trazo ${s.lado}${s.punteada && " punteada"}"></i>${s.nombre}${
   s.dato && html` <b>${s.dato}</b>`}</li>`)}</ul>`;
 
 // Marcas del eje: el paso redondo más chico que da cuatro tramos o menos.
@@ -103,10 +103,10 @@ const altura = (y, { desde, hasta }) => `${((100 * (y - desde)) / (hasta - desde
 const guias = (e, sufijo = "") => e.marcas.map(y => html`<span class="guia" style="bottom:${altura(y, e)}"><small>${y}${sufijo}</small></span>`);
 
 // Cuántos rótulos caben abajo: todos hasta 10, y de ahí en adelante uno de cada tantos.
-const seRotula = (i, n, caben = 10) => (n - 1 - i) % Math.ceil(n / caben) === 0;
+export const seRotula = (i, n, caben = 10) => (n - 1 - i) % Math.ceil(n / caben) === 0;
 
 // Líneas. Cada serie trae un valor por posición, o null si ahí no hay. "referencia" es una raya de lado a lado.
-function lineas({ etiqueta, series, eje: e, sufijo, rotulos, globos, referencia, corte, todos }) {
+export function lineas({ etiqueta, series, eje: e, sufijo, rotulos, globos, referencia, corte, todos }) {
   const n = rotulos.length, x = i => ((100 * (i + 0.5)) / n).toFixed(2);
   const y = v => 100 - (100 * (v - e.desde)) / (e.hasta - e.desde);
   return plano(`lineal${todos ? " todos" : ""}`, etiqueta, html`${guias(e, sufijo)}
@@ -245,7 +245,7 @@ function cantidades(lados, g, partido) {
 const movil = (ys, junta) => ys.map((_, i) => media(ys.slice(i - junta + 1, i + 1))).slice(junta - 1);
 const serie = (l, dato, otros) => ({ lado: l.lado, nombre: l.nombre, ys: l.filas.map(dato).filter(Number.isFinite), n: l.vistas.map(dato).filter(Number.isFinite).length, ...otros });
 
-function evolucion(id, titulo, series, referencia, fijo) {
+export function evolucion(id, titulo, series, referencia, fijo, deQuien = "Media de la liga") {
   const junta = Math.max(...series.map(s => s.n)) > 30 ? 10 : 5;
   const listas = series.map(s => ({ ...s, medias: s.n ? movil(s.ys, junta).slice(-s.n) : [] }));
   const n = Math.max(...listas.map(s => s.medias.length));
@@ -257,12 +257,12 @@ function evolucion(id, titulo, series, referencia, fijo) {
   const hace = i => (i === n - 1 ? "último" : `−${n - 1 - i}`);
   const hasta = i => (i === n - 1 ? "Hasta el último partido" : `Hace ${contar(n - 1 - i, "partido", "partidos")}`);
   return grafica(id, titulo, `media de ${junta} partidos`, html`
-    ${clave([...listas.map(s => ({ ...s, dato: uno(s.medias.at(-1) ?? null) })), { lado: "liga", punteada: true, nombre: "Media de la liga", dato: uno(referencia) }])}
+    ${clave([...listas.map(s => ({ ...s, dato: uno(s.medias.at(-1) ?? null) })), { lado: "liga", punteada: true, nombre: deQuien, dato: uno(referencia) }])}
     ${lineas({
       etiqueta: titulo, eje: e, series: listas, referencia,
       rotulos: Array.from({ length: n }, (_, i) => seRotula(i, n, 5) && hace(i)),
       globos: Array.from({ length: n }, (_, i) => globo(hasta(i), [
-        ...listas.map(s => s.valores[i] !== null && [s.lado, s.nombre, s.valores[i].toFixed(1)]), ["", "Media de la liga", uno(referencia)]])),
+        ...listas.map(s => s.valores[i] !== null && [s.lado, s.nombre, s.valores[i].toFixed(1)]), ["", deQuien, uno(referencia)]])),
     })}
     ${numeros(`numeros-${id}`, ["Partidos atrás", ...listas.map(s => s.nombre)], Array.from({ length: n }, (_, i) =>
       [n - 1 - i, ...listas.map(s => uno(s.valores[i]))]).toReversed())}`);
@@ -294,19 +294,36 @@ function enLaLiga(d, liga, lados, hasta) {
     ${nota(`Toda la temporada. A la derecha, el que más tiene; cada rayita es un equipo de ${laLiga(liga)} y la alta es la media. El puesto cuenta de más a menos.`)}`);
 }
 
+// Los últimos partidos de cada equipo y los que jugaron entre ellos. Salen de lo que ya se bajó, sin pedir nada más.
+const RECIENTES = 5;
+export function recientes(d, { liga, local, visita }, hasta) {
+  const lados = [[local, "uno"], [visita, "dos"]].map(([equipo, lado]) => ladoDe(d, { liga, equipo, lado, sede: "todos", hasta }, { cuantos: RECIENTES }));
+  const fila = f => html`<tr><td>${ficha(f)}</td><th scope="row">${nombre(d, f[1])} <small>${fecha(f[0])} · ${f[2]}${f[15] && `, ${LIGAS[f[15]]}`}</small></th>
+    <td class="mayor">${f[3]}–${f[4]}</td><td>${f[6]}</td><td>${f[7]}</td></tr>`;
+  const tabla = filas => html`<table class="numeros recientes"><thead><tr><td></td><th scope="col">Rival</th><th scope="col">Goles</th><th scope="col">Cor</th><th scope="col">Am</th></tr></thead>
+    <tbody>${filas.map(fila)}</tbody></table>`;
+  const cruces = lados[0].todas.filter(f => f[1] === visita).length;
+  return html`<section>${rotulo("Últimos partidos", "de liga")}<div class="par">${lados.map(l => {
+      const [primeros, resto] = [l.todas.slice(-RECIENTES), l.todas.slice(-2 * RECIENTES, -RECIENTES)].map(x => x.toReversed());
+      return html`<div class="lado ${l.lado}">${encabezado(d, l)}${primeros.length ? tabla(primeros) : nota("Todavía no hay partidos suyos en los datos.")}
+        ${resto.length > 0 && html`<details class="mas" id="recientes-${l.lado}"><summary>Ver ${resto.length} más</summary>${tabla(resto)}</details>`}</div>`;
+    })}</div>${nota(`Goles del equipo primero; corners y amarillas, de los dos. ${CLAVE_FICHAS}`)}</section>
+    ${cruces > 0 && caraACara(d, lados, "Entre ellos", RECIENTES)}`;
+}
+
 // Los cruces de tres temporadas, vistos desde el primer equipo.
-function caraACara(d, [a, b]) {
+function caraACara(d, [a, b], titulo = "Cara a cara", tope = Infinity) {
   const cruces = a.todas.filter(f => f[1] === b.equipo).toReversed(), n = cruces.length;
   if (!n) return grafica("cruces", "Cara a cara", "", nota(d.anteriores === undefined ? "Buscando los cruces anteriores…" : "No se han cruzado en las últimas tres temporadas."));
   const cuantos = prueba => cruces.filter(([, , , favor, contra]) => prueba(favor, contra)).length;
   const [ga, gb] = [cuantos((x, y) => x > y), cuantos((x, y) => x < y)];
-  return grafica("cruces", "Cara a cara", contar(n, "partido", "partidos"), html`
+  return grafica("cruces", titulo, contar(n, "partido", "partidos"), html`
     <div class="barra" aria-hidden="true">${[["uno", ga], ["equis", n - ga - gb], ["dos", gb]].map(([lado, x]) => x > 0 && html`<i class="${lado}" style="flex-grow:${x}"></i>`)}</div>
     <dl class="tercios resultado">${[["uno", `Ganó ${a.nombre}`, ga], ["equis", "Empate", n - ga - gb], ["dos", `Ganó ${b.nombre}`, gb]].map(([lado, texto, x]) => html`
       <div class="${lado}"><dt>${texto}</dt><dd>${x}</dd></div>`)}</dl>
     ${nota(`Más de 2.5 goles en ${cuantos((x, y) => x + y > 2)} de ${n}; ambos marcaron en ${cuantos((x, y) => x > 0 && y > 0)} de ${n}.`)}
     <table class="numeros"><thead><tr><th scope="col">En casa de</th><th scope="col">Goles</th><th scope="col">Corners</th><th scope="col">Am.</th></tr></thead>
-      <tbody>${cruces.map(([dia, , sede, favor, contra, , corners, amarillas]) => html`<tr>
+      <tbody>${cruces.slice(0, tope).map(([dia, , sede, favor, contra, , corners, amarillas]) => html`<tr>
         <th scope="row">${sede === "casa" ? a.nombre : b.nombre} <small>${fecha(dia, true)}</small></th>
         <td class="mayor">${sede === "casa" ? `${favor}–${contra}` : `${contra}–${favor}`}</td><td>${corners}</td><td>${amarillas}</td></tr>`)}</tbody></table>`);
 }

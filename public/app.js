@@ -2,8 +2,10 @@
 import { cumple } from "./escenarios.js";
 import { aBorrador, aEscenario, cambiar, condicionNueva, formulario } from "./formulario.js";
 import { ocultar } from "./globo.js";
+import * as espn from "./espn.js";
 import { claveLinea } from "./graficas.js";
 import { copia, guardar, leer, restaurar } from "./guardado.js";
+import { buscador, guardarLinea, jugador, partidosDe } from "./jugadores.js";
 import { cuadroPick, misPicks } from "./mis-picks.js";
 import * as pantallas from "./pantallas.js";
 import { clavePick, nuevoPick, resolver } from "./picks.js";
@@ -31,7 +33,7 @@ async function bajar(ruta) {
 async function cargar() {
   const [pronosticos, rachas, escenarios, nombres, escudos] = await Promise.all(
     ["datos/pronosticos.json", "datos/rachas.json", "escenarios.json", "equipos.json", "escudos.json"].map(bajar));
-  datos = { generado: new Date(pronosticos.generado), partidos: pronosticos.partidos, rachas: rachas.equipos, escenarios, nombres, escudos };
+  datos = { generado: new Date(pronosticos.generado), partidos: pronosticos.partidos, pendientes: pronosticos.pendientes ?? [], rachas: rachas.equipos, escenarios, nombres, escudos };
   aparte = {};
   cargadoEn = Date.now();
   resolverPicks();
@@ -63,6 +65,8 @@ const estado = {
   graficas: { metrica: "goles", de: "total", cuantos: "10", lineas: {} },
   rachas: { tipo: "", vista: "todos", liga: "", minimo: 5 },
   ranking: { mercado: "ambos", liga: "" },
+  ordenJugadores: "tiros", busqueda: "", buscado: "",
+  jugador: { metrica: "tiros", cuantos: "10", cuenta: "", sede: "todos", lineas: {} },
 };
 
 const ruta = () => {
@@ -80,6 +84,14 @@ const cumplen = d => {
 
 // Las gráficas piden también las dos temporadas anteriores de esa liga.
 const conAnteriores = (d, liga) => ({ ...d, anteriores: pedir(`anteriores-${liga}`) });
+
+// Los últimos jugadores que se vieron, para no tener que buscarlos otra vez.
+function recordar(d, id, nombre) {
+  const vistos = leer("jugadores"), numero = partidosDe(d, id, estado.jugador).todas.findLast(f => !f.seleccion)?.equipo;
+  const club = numero && espn.equipoDe(d, numero);
+  if (!nombre || !numero || vistos[0]?.id === id) return;
+  guardar("jugadores", [{ id, nombre, equipo: club ? d.nombres[club] ?? club : "" }, ...vistos.filter(x => x.id !== id)].slice(0, 8));
+}
 
 // Cada ruta: título, pestaña a la que pertenece y qué se dibuja.
 const RUTAS = {
@@ -113,17 +125,25 @@ const RUTAS = {
     const esta = equipo => d.rachas.some(x => x.liga === liga && x.equipo === equipo);
     return esta(a) && esta(b) && a !== b ? pantallas.comparar(conAnteriores(d, liga), liga, a, b, estado) : noEsta;
   }],
+  jugadores: ["Jugadores", "rachas", d => buscador(d, estado, leer("jugadores"))],
+  jugador: ["Jugador", "rachas", (d, id, nombre) => {
+    if (!/^\d+$/.test(id)) return noEsta;
+    recordar(d, id, nombre);
+    return jugador(d, id, nombre ?? "Jugador", estado.jugador);
+  }],
   ranking: ["Ranking", "ranking", d => pantallas.ranking(d, estado.ranking)],
   picks: ["Picks", "picks", d => misPicks(d, estado.aviso)],
   aciertos: ["Aciertos", "picks", () => pantallas.aciertos(pedir("aciertos"), estado.aciertos)],
 };
-const SIN_VOLVER = ["", "escenarios", "rachas", "ranking", "picks", "aciertos"];
+const SIN_VOLVER = ["", "escenarios", "rachas", "jugadores", "ranking", "picks", "aciertos"];
 
 const actual = () => RUTAS[ruta()[0]] ?? RUTAS[""];
 function contenido() {
-  const ahora = new Date();
+  const ahora = new Date(), porJugar = p => new Date(p.inicio) > ahora;
   return actual()[2]({
-    ...datos, ahora, proximos: datos.partidos.filter(p => new Date(p.inicio) > ahora),
+    ...datos, ahora, proximos: datos.partidos.filter(porJugar),
+    // Con los que todavía no tienen cuotas, y por eso tampoco pronóstico
+    porJugar: [...datos.partidos, ...datos.pendientes].filter(porJugar).sort((a, b) => a.inicio.localeCompare(b.inicio)),
     propios: leer("escenarios"), picks: leer("picks"), favoritos: new Set(leer("favoritos")),
   }, ...ruta().slice(1));
 }
@@ -158,7 +178,7 @@ function dibujar() {
   }
   // Al redibujar se pierde el foco y el desplazamiento de los días y las ligas: se devuelven a su lugar.
   if (foco) document.getElementById(foco)?.focus({ preventScroll: true });
-  for (const x of main.querySelectorAll(":is(.dias, .ligas, .metricas) [aria-pressed=true]")) {
+  for (const x of main.querySelectorAll(":is(.dias, .ligas, .metricas, .pestanas) [aria-pressed=true]")) {
     x.parentElement.scrollLeft = x.offsetLeft - (x.parentElement.clientWidth - x.offsetWidth) / 2;
   }
 }
@@ -184,7 +204,8 @@ async function abrir() {
     dibujar();
   } catch (error) {
     console.error(error);
-    if (!datos) {
+    if (datos) dibujar(); // sin conexión, al menos se van los partidos que ya se jugaron
+    else {
       main.innerHTML = html`${vacio("No se pudieron cargar los datos.", "Revisa tu conexión.")}
         <button type="button" class="boton" data-accion="reintentar">Reintentar</button>`.texto;
     }
@@ -259,6 +280,7 @@ addEventListener("hashchange", () => {
   anterior = location.hash;
   profundidad = adelante ? profundidad + 1 : Math.max(0, profundidad - 1);
   for (const k in aparte) if (aparte[k] === null) delete aparte[k]; // lo que falló se vuelve a pedir
+  espn.reintentar();
   if (ruta()[0] !== "crear") estado.borrador = null;
   estado.aviso = "";
   cuadro.close();
@@ -316,6 +338,12 @@ const ACCIONES = {
     const lista = leer("favoritos");
     if (equipo) guardar("favoritos", lista.includes(equipo) ? lista.filter(x => x !== equipo) : [...lista, equipo]);
   },
+  "orden-jugadores": x => { estado.ordenJugadores = x; },
+  "jugador-metrica": x => { estado.jugador.metrica = x; },
+  "jugador-cuantos": x => { estado.jugador.cuantos = x; },
+  "jugador-cuenta": x => { estado.jugador.cuenta = x; },
+  "jugador-sede": x => { estado.jugador.sede = x; },
+  "jugador-linea": x => guardarLinea(estado.jugador, Number(x)),
   "elegir-favoritos": () => { Object.assign(estado, { liga: "★", dia: "" }); },
   reintentar: abrir,
 };
@@ -347,7 +375,26 @@ main.addEventListener("change", e => {
   }
 });
 
+// El buscador espera a que se deje de escribir: así se pide una vez y no con cada letra.
+let escribiendo;
+function escribir(texto) {
+  estado.busqueda = texto;
+  clearTimeout(escribiendo);
+  escribiendo = setTimeout(() => { estado.buscado = texto; refrescar(); }, 400);
+}
+
+// Cuando llega algo de ESPN se vuelve a dibujar; en el buscador o al mover la línea, solo lo que cambia, para no soltar
+// el teclado ni el control.
+let porDibujar;
+espn.avisar(() => {
+  if (!datos || !["partido", "equipo", "jugador", "jugadores"].includes(ruta()[0])) return;
+  if (ruta()[0] === "jugadores" || document.activeElement?.type === "range") return refrescar();
+  cancelAnimationFrame(porDibujar);
+  porDibujar = requestAnimationFrame(dibujar);
+});
+
 main.addEventListener("input", e => {
+  if (e.target.id === "buscar-jugador") return escribir(e.target.value);
   const { borrador, accion } = e.target.dataset;
   if (e.target.type === "range") {
     ACCIONES[accion](e.target.value);

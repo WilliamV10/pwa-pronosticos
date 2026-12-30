@@ -8,7 +8,11 @@ import numpy as np
 import pandas as pd
 
 LIGAS = ["E0", "SP1", "I1", "D1", "F1", "N1", "P1", "E1", "B1", "SC0", "I2"]
+# Cómo se llama cada liga en ESPN, de donde salen los partidos de los próximos días
+ESPN = {"eng.1": "E0", "esp.1": "SP1", "ita.1": "I1", "ger.1": "D1", "fra.1": "F1", "ned.1": "N1",
+        "por.1": "P1", "eng.2": "E1", "bel.1": "B1", "sco.1": "SC0", "ita.2": "I2"}
 CSV, SALIDA = Path(os.environ.get("CSV", "csv")), Path(os.environ.get("SALIDA", "public/datos"))
+ESCUDOS = Path(__file__).parent.parent / "public/escudos.json"
 CUOTAS = ["AvgH", "AvgD", "AvgA", "Avg>2.5", "Avg<2.5"]
 REAL = ["FTHG", "FTAG", "HTHG", "HTAG", "HC", "AC", "HY", "AY"]
 TIROS = ["HS", "AS", "HST", "AST"]  # totales y a puerta; solo para las gráficas
@@ -44,8 +48,48 @@ def leer(ruta):
     # Si al archivo le falta una columna, queda vacía
     df = df.reindex(columns=["Div", "Date", "Time", "HomeTeam", "AwayTeam"] + CUOTAS + REAL + TIROS)
     hora = pd.to_datetime(df["Date"] + " " + df["Time"].astype(object).fillna("15:00"), dayfirst=True, format="mixed")
-    df["inicio"] = hora.dt.tz_localize("Europe/London").dt.tz_convert("UTC")
+    df["inicio"], df["linea"] = hora.dt.tz_localize("Europe/London").dt.tz_convert("UTC"), 2.5  # la de las cuotas de goles
     return df
+
+
+def decimal(cuota):
+    """De cuota americana a decimal: -145 da 1.69 y 350 da 4.5."""
+    cuota = pd.to_numeric(cuota, errors="coerce")
+    return 1 + (cuota / 100 if cuota > 0 else 100 / -cuota) if cuota else math.nan
+
+
+def de_espn():
+    """Los partidos de los próximos días según ESPN, con la misma forma que fixtures.csv. El archivo de cada equipo en
+    escudos.json lleva su número de ESPN: con él se sabe cómo lo llama el CSV."""
+    equipos = {ruta.split("/")[1]: e for e, ruta in json.loads(ESCUDOS.read_text("utf-8")).items()}
+    filas = []
+    for ruta in sorted((CSV / "espn").glob("*.json")):
+        try:
+            ligas = json.loads(ruta.read_text("utf-8"))["sports"][0]["leagues"]
+        except (ValueError, LookupError, TypeError):
+            print(f"::warning::{ruta.name} no trae partidos")
+            continue
+        for liga, x in ((l["slug"], x) for l in ligas if l["slug"] in ESPN for x in l["events"] if x["status"] == "pre"):
+            lados = {c["homeAway"]: c for c in x["competitors"]}
+            local, visita = (equipos.get(str(lados[k]["id"])) for k in ("home", "away"))
+            if not (local and visita):
+                print("::warning::equipo de ESPN sin número en escudos.json:", x["name"], [lados[k]["id"] for k in lados])
+                continue
+            o = x.get("odds") or {}
+            cuotas = [*((o.get(k) or {}).get("moneyLine") for k in ("home", "draw", "away")), o.get("overOdds"), o.get("underOdds")]
+            filas.append([ESPN[liga], pd.Timestamp(x["date"]), local, visita, *map(decimal, cuotas), o.get("overUnder")])
+    return pd.DataFrame(filas, columns=["Div", "inicio", "HomeTeam", "AwayTeam", *CUOTAS, "linea"])
+
+
+def juntar(fixtures, espn):
+    """Los próximos partidos de las dos fuentes, sin repetir. Se quedan las cuotas de fixtures.csv, que son el promedio
+    de muchas casas, y la hora de ESPN, que se corrige si el partido se mueve."""
+    cruce = ["Div", "HomeTeam", "AwayTeam"]
+    x = pd.concat([fixtures, espn], ignore_index=True)
+    x["inicio"] = pd.to_datetime(x["inicio"], utc=True)
+    x["sin"] = ~(x[CUOTAS].apply(pd.to_numeric, errors="coerce") > 1).all(axis=1)
+    x["inicio"] = x.groupby(cruce)["inicio"].transform("last")
+    return x.sort_values("sin", kind="stable").drop_duplicates(cruce).drop(columns="sin")
 
 
 def con_clave(df, prefijo):
@@ -76,11 +120,11 @@ def matriz(gl, gv):
     return m / m.sum()
 
 
-def goles_esperados(p1, p2, mas25):
+def goles_esperados(p1, p2, mas, linea=2.5):
     """Goles de cada equipo que reproducen las probabilidades de las cuotas."""
     def error(v):
         m = matriz(*np.exp(v))
-        return np.array([np.tril(m, -1).sum() - np.triu(m, 1).sum() - (p1 - p2), m[SUMA > 2].sum() - mas25])
+        return np.array([np.tril(m, -1).sum() - np.triu(m, 1).sum() - (p1 - p2), m[SUMA > linea].sum() - mas])
     v = np.log([1.5, 1.2])
     for _ in range(20):
         e = error(v)
@@ -117,11 +161,11 @@ def mas_de(mu, linea, disp=0.0):
 
 def pronosticar(f, conteos):
     """Todos los mercados de un partido, o None si faltan cuotas válidas."""
-    c = pd.to_numeric(f[CUOTAS], errors="coerce").to_numpy(float)
-    if not (c > 1).all():
+    c, linea = pd.to_numeric(f[CUOTAS], errors="coerce").to_numpy(float), f["linea"]
+    if not (c > 1).all() or linea % 1 != 0.5:
         return None
     p1, px, p2 = sin_margen(c[:3])
-    gl, gv = goles_esperados(p1, p2, sin_margen(c[3:])[0])
+    gl, gv = goles_esperados(p1, p2, sin_margen(c[3:])[0], linea)
     m, total, ventaja = matriz(gl, gv), gl + gv, gl - gv
     p = {"1": p1, "X": px, "2": p2, "ambos": m[1:, 1:].sum(),
          "marca_local": m[1:, :].sum(), "marca_visita": m[:, 1:].sum()}
@@ -244,7 +288,7 @@ def main():
     SALIDA.mkdir(parents=True, exist_ok=True)
     ruta = SALIDA / "historial.json"
     historial = json.loads(ruta.read_text("utf-8")) if ruta.exists() else {}
-    rachas, bajadas, proximos = [], {}, leer(CSV / "fixtures.csv")
+    rachas, bajadas, pendientes, proximos = [], {}, [], juntar(leer(CSV / "fixtures.csv"), de_espn())
     for liga in LIGAS:
         archivos = [(t, CSV / t / f"{liga}.csv") for t in temporadas]
         jugados = pd.concat([leer(r).assign(t=t) for t, r in archivos if r.exists()], ignore_index=True)
@@ -275,6 +319,9 @@ def main():
             r = registro(liga, f, conteos, equipos)  # al empezar el partido queda congelado
             if r:
                 historial[f["clave"]] = r
+            elif f["clave"] not in historial:  # todavía no hay cuotas: se publica solo que se juega
+                pendientes.append({"liga": liga, "inicio": f["inicio"].strftime("%Y-%m-%dT%H:%MZ"),
+                                   "local": f["HomeTeam"], "visita": f["AwayTeam"]})
         rachas += [{"liga": liga, "equipo": e, "todos": hechos(xs), "casa": hechos(xs, "casa"),
                     "fuera": hechos(xs, "fuera"), "ultimos": xs} for e, xs in sorted(equipos.items())]
     escribir = lambda n, x: (SALIDA / n).write_text(json.dumps(x, ensure_ascii=False, separators=(",", ":")), "utf-8")
@@ -282,7 +329,8 @@ def main():
     futuros = [{"id": k, **h} for k, h in historial.items() if pd.Timestamp(h["inicio"]) > ahora]
     escribir("historial.json", historial)
     futuros.sort(key=lambda h: (h["inicio"], h["id"]))
-    escribir("pronosticos.json", {"generado": generado, "partidos": futuros})
+    escribir("pronosticos.json", {"generado": generado, "partidos": futuros,
+                                  "pendientes": sorted(pendientes, key=lambda x: x["inicio"])})
     escribir("rachas.json", {"generado": generado, "equipos": rachas})
     escribir("aciertos.json", aciertos(historial))
     # Un archivo por liga, que la app baja solo al ver gráficas. Un recién ascendido trae también lo que jugó en la
@@ -291,7 +339,7 @@ def main():
     for liga, (_, equipos) in bajadas.items():
         antes = pd.concat([df for l, (df, _) in bajadas.items() if pais(l) == pais(liga)])
         escribir(f"anteriores-{liga}.json", {"partidos": anteriores(antes, equipos, liga)})
-    print(len(futuros), "partidos próximos,", sum(1 for h in historial.values() if h["real"]), "con resultado,",
+    print(len(futuros), "partidos próximos,", len(pendientes), "sin cuotas,", sum(1 for h in historial.values() if h["real"]), "con resultado,",
           len(rachas), "equipos")
 
 

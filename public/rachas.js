@@ -44,5 +44,5 @@ export function siguiente(proximos, { liga, equipo }, tipo, vista) {
   const p = suyos.find(x => vista === "todos" || (vista === "casa") === (x.local === equipo));
   if (!p) return { otraSede: suyos.length > 0 };
   const lado = p.local === equipo ? "local" : "visita";
-  return { p, lado, x: probabilidad(mercadoDe(tipo, lado), p.p) };
+  return { p, lado, x: p.p && probabilidad(mercadoDe(tipo, lado), p.p) }; // sin cuotas todavía no hay porcentaje
 }

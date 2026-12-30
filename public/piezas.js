@@ -13,8 +13,11 @@ export const idDe = (...partes) => partes.join("-").replace(/[^\w-]/g, "_");
 export const titulo = (texto, dato) => html`<div class="titulo"><h1>${texto}</h1>${dato && html`<p>${dato}</p>`}</div>`;
 export const rotulo = (texto, dato) => html`<div class="rotulo"><h2>${texto}</h2>${dato && html`<p>${dato}</p>`}</div>`;
 export const vacio = (texto, detalle) => html`<div class="vacio"><p>${texto}</p>${detalle && html`<p>${detalle}</p>`}</div>`;
-export const sinPartidos = antes => vacio(`${antes ?? ""}Los próximos partidos salen el viernes.`,
-  "Si hay jornada entre semana, esos salen el martes.");
+export const sinPartidos = () => vacio("No hay partidos en los próximos días.", "Aquí salen los de hoy y los tres días que siguen.");
+
+// Dos o más pantallas que comparten un título de pestañas: "Mis picks" y "Aciertos".
+export const hermanas = (lista, abierta) => html`<h1 class="oculto">${lista.find(([k]) => k === abierta)[1]}</h1>
+  <div class="dias">${lista.map(([k, texto]) => html`<a href="${ir(k)}"${k === abierta && html` aria-current="page"`}>${texto}</a>`)}</div>`;
 
 export const opciones = (lista, elegido) =>
   lista.map(([clave, texto]) => html`<option value="${clave}"${clave === elegido && html` selected`}>${texto}</option>`);
@@ -89,14 +92,15 @@ export const duelo = (d, p) => `${nombre(d, p.local)} · ${nombre(d, p.visita)}`
 export const partido = (d, p, aparte) => {
   const inicio = new Date(p.inicio), [reloj, ...mitad] = hora(inicio).split(/\s/);
   const equipo = (clave, lado) => html`<span>${escudo(d, clave, lado)}${nombre(d, clave)}</span>`;
-  return html`<li><a class="fila partido" href="${ir("partido", p.id)}">
+  // Sin cuotas no hay pronóstico: se muestra que se juega y el enlace lleva a comparar a los dos.
+  return html`<li><a class="fila partido" href="${p.p ? ir("partido", p.id) : ir("comparar", p.liga, p.local, p.visita)}">
     <p class="hora"><time datetime="${p.inicio}">${reloj} <small>${mitad.join(" ")}</small></time>${
       inicio <= d.ahora && html` <small>ya empezó</small>`}</p>
     ${aparte && html`<small class="aparte">${aparte}</small>`}
     <h3>${equipo(p.local, "uno")} ${equipo(p.visita, "dos")}</h3>
-    ${unoEquisDos(p.p, ["1", "X", "2"])}
+    ${!p.p ? html`<p class="sin-cuotas">Sin porcentajes: todavía no hay cuotas. Toca para comparar a los dos.</p>` : html`${unoEquisDos(p.p, ["1", "X", "2"])}
     <dl class="tercios">${[["+2.5 goles", p.p.mas25], ["Ambos marcan", p.p.ambos], ["+9.5 corners", p.p.corners95]].map(([texto, x]) => html`
-      <div><dt>${texto}</dt><dd>${cifra(x)}</dd></div>`)}</dl>
+      <div><dt>${texto}</dt><dd>${cifra(x)}</dd></div>`)}</dl>`}
   </a></li>`;
 };
 
@@ -108,7 +112,7 @@ export const puesto = (d, p, x, texto, primero) => html`<li><a class="fila puest
 
 // Qué se dice del próximo partido de una racha, y lo que da la app a que siga.
 export function proximoDe(d, e, tipo, vista) {
-  const { p, x, lado, otraSede } = siguiente(d.proximos, e, tipo, vista);
+  const { p, x, lado, otraSede } = siguiente(d.porJugar, e, tipo, vista);
   if (!p) return { texto: otraSede ? `Su próximo partido es ${vista === "casa" ? "fuera" : "en casa"}` : "Sin próximo partido publicado" };
   return { texto: `${nombre(d, lado === "local" ? p.visita : p.local)}, ${lado === "local" ? "en casa" : "fuera"}`, x };
 }

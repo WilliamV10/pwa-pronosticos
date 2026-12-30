@@ -78,6 +78,17 @@ jobs:
             done
           done
           bajar "$BASE/fixtures.csv" csv/fixtures.csv
+      - name: Bajar los partidos de hoy y los tres días que siguen
+        env:
+          BASE: https://site.web.api.espn.com/apis/personalized/v2/scoreboard/header
+        run: |
+          # Una petición por día, con todas las ligas. Si ESPN no responde, quedan los de fixtures.csv.
+          rm -rf csv/espn; mkdir -p csv/espn
+          for i in 0 1 2 3; do
+            d=$(TZ=America/New_York date -d "+$i day" +%Y%m%d)
+            curl -sf --compressed --retry 2 --max-time 60 -o "csv/espn/$d.json" "$BASE?sport=soccer&dates=$d&limit=300" \
+              || echo "::warning::ESPN no dio los partidos del $d"
+          done
       - run: python motor/pronosticar.py
       - name: Guardar el historial
         run: |

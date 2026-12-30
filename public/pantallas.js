@@ -1,6 +1,7 @@
 // El HTML de cada pantalla. Reciben los datos ya cargados ("d") y lo elegido; no tocan el documento.
 import { cumple, historialDe, probabilidad, revisar } from "./escenarios.js";
-import { acumulado, calibracion, delEquipo, duelo as enfrentar, enlaceComparar, filasDe, forma, tablero } from "./graficas.js";
+import { acumulado, calibracion, delEquipo, duelo as enfrentar, enlaceComparar, filasDe, forma, recientes, tablero } from "./graficas.js";
+import { jugadoresDe, pestanasRachas } from "./jugadores.js";
 import { clavePick } from "./picks.js";
 import {
   botones, cifra, circulo, conPestanas, contar, duelo, escudo, esFavorito, estrella, filaRacha, grupos, idDe, ir, larga, medidor, menu, nombre,
@@ -19,10 +20,13 @@ import {
 // "★" es una liga más en los filtros: la de tus favoritos.
 const FAVORITOS = "★";
 const deLiga = (d, liga) => p => (liga === FAVORITOS ? esFavorito(d, p) : !liga || p.liga === liga);
-const sinPartidosDe = liga => `No hay partidos de ${liga === FAVORITOS ? "tus equipos" : laLiga(liga)} por ahora.`;
+const sinPartidosDe = liga => `No hay partidos de ${liga === FAVORITOS ? "tus equipos" : laLiga(liga)} en los próximos días.`;
 
+// Los que ya se jugaron se van: quedan los de las últimas dos horas, que siguen en la cancha, y los que faltan.
+const DURA = 2 * 36e5;
 export function partidos(d, { liga, dia: elegido }) {
-  const lista = d.partidos.filter(deLiga(d, liga));
+  const vigentes = [...d.partidos, ...d.pendientes].filter(p => d.ahora - new Date(p.inicio) < DURA).sort((a, b) => a.inicio.localeCompare(b.inicio));
+  const lista = vigentes.filter(deLiga(d, liga));
   const dias = Map.groupBy(lista, p => new Date(p.inicio).toDateString());
   const pestanas = [d.proximos.length && ["resumen", "Resumen"], ...[...dias].map(([k, x]) => [k, diaCorto(new Date(x[0].inicio), d.ahora)])].filter(Boolean);
   // Si el día elegido no tiene partidos de esta liga, se abre el del próximo partido.
@@ -36,7 +40,7 @@ export function partidos(d, { liga, dia: elegido }) {
     <ul class="lista doble">${x.map(p => partido(d, p, aparte && LIGAS[p.liga]))}</ul></section>`;
   return html`${encabezado}
     <div class="ligas" role="group" aria-label="Liga">${["", FAVORITOS, ...Object.keys(LIGAS)].map(k => {
-      const n = d.partidos.filter(deLiga(d, k)).length;
+      const n = vigentes.filter(deLiga(d, k)).length;
       return html`<button type="button" id="liga-${k}" data-accion="liga" data-valor="${k}" aria-pressed="${String(k === liga)}"${!n && html` class="sin"`}>
         ${circulo(k ? SIGLAS[k] ?? k : n)}${k === FAVORITOS ? "Favoritos" : k ? LIGAS[k].replace(" League", "") : "Todas"}</button>`;
     })}</div>
@@ -45,7 +49,7 @@ export function partidos(d, { liga, dia: elegido }) {
       ${Object.keys(LIGAS).map(k => grupo(circulo(SIGLAS[k]), LIGAS[k], delDia.filter(p => p.liga === k && !favoritos.includes(p))))}`}
     ${!lista.length && (liga === FAVORITOS && !d.favoritos.size
       ? vacio("Todavía no tienes favoritos.", "Agrega un equipo aquí o toca la estrella en su página o en un partido.")
-      : sinPartidos(d.partidos.length ? sinPartidosDe(liga) + " " : ""))}
+      : vigentes.length ? vacio(sinPartidosDe(liga), "Aquí salen los de hoy y los tres días que siguen.") : sinPartidos())}
     ${liga === FAVORITOS && tusEquipos(d)}`;
 }
 
@@ -96,7 +100,7 @@ const espejo = (local, visita, filas) => html`<table class="espejo">
 const celdaRacha = (n, [veces, racha]) => html`<td${Math.abs(racha) >= 5 && html` class="mayor"`}>${
   racha > 0 ? seguidos(racha) : racha < 0 ? `${-racha} sin` : "–"} <small>${veces} de ${n}</small></td>`;
 
-export function detalle(d, p, { parte, hechos: vista, graficas }) {
+export function detalle(d, p, { parte, hechos: vista, graficas, ordenJugadores }) {
   const [local, visita] = [nombre(d, p.local), nombre(d, p.visita)];
   const inicio = new Date(p.inicio), suyos = d.picks.filter(x => x.partido === p.id);
   const lineas = (base, cifras, sufijo = "") => cifras.map(x => [x + sufijo, base + String(x).replace(".", "")]);
@@ -120,9 +124,11 @@ export function detalle(d, p, { parte, hechos: vista, graficas }) {
     ${conPestanas("parte", "Partes del partido", [
       ["resumen", "Resumen", html`
         <section>${rotulo("Pronóstico 1X2")}${unoEquisDos(p.p, [`Gana ${local}`, "Empate", `Gana ${visita}`], true)}</section>
+        ${recientes(d, p, hasta)}
         <section>${rotulo("Marcadores más probables")}<ul class="casillas">${p.marcadores.map(([texto, x]) => html`
           <li><b>${texto}</b> <small>${pct(x)}</small></li>`)}</ul>${tablero(p, local, visita)}</section>
-        <section>${rotulo("Lo esperado por equipo")}${espejo(local, visita, [["Goles", goles, 4], ["Corners", corners, 10], ["Amarillas", amarillas, 4]])}</section>`],
+        <section>${rotulo("Lo esperado por equipo")}${espejo(local, visita, [["Goles", goles, 4], ["Corners", corners, 10], ["Amarillas", amarillas, 4]])}</section>
+`],
       ["graficas", "Gráficas", html`
         ${rotulo("Gráficas")}${sedes("graficas-sede")}
         ${enfrentar(d, { liga: p.liga, equipos: [p.local, p.visita], partido: p, hasta }, graficas, vista)}`],
@@ -144,6 +150,8 @@ export function detalle(d, p, { parte, hechos: vista, graficas }) {
         </table>
         <p class="nota">“4 sin” son 4 partidos seguidos en los que no pasó. ${vista === "sede"
           ? `Cuenta los de ${local} en casa y los de ${visita} fuera.` : "Cuenta los de liga de esta temporada."}</p>`],
+      ["jugadores", "Jugadores", jugadoresDe(d, [{ liga: p.liga, equipo: p.local, lado: "uno", rival: p.visita }, { liga: p.liga, equipo: p.visita, lado: "dos", rival: p.local }],
+        ordenJugadores, parte === "jugadores", "parte")],
     ], parte)}`;
 }
 
@@ -191,7 +199,7 @@ export function escenarios(d) {
     ${titulo("Escenarios", contar(d.proximos.length, "partido próximo", "partidos próximos"))}
     <p class="nota">${d.proximos.length
       ? "Cuántos de los partidos próximos cumplen todas las condiciones de cada escenario."
-      : "Ahora no hay partidos próximos: salen el viernes. Mientras tanto puedes ver cómo le ha ido a cada escenario."}</p>
+      : "Ahora no hay partidos próximos. Mientras tanto puedes ver cómo le ha ido a cada escenario."}</p>
     ${d.propios.length > 0 && html`<section>${rotulo("Los tuyos")}<ul class="lista doble">${d.propios.map(fila)}</ul></section>`}
     <section>${rotulo("Los de la app")}<ul class="lista doble">${d.escenarios.map(fila)}</ul></section>
     <a class="boton" href="${ir("crear")}">Crear un escenario</a>`;
@@ -241,18 +249,19 @@ export function rachas(d, { tipo, vista, liga, minimo }) {
     .filter(r => r.seguidos >= minimo)
     .sort((a, b) => b.seguidos - a.seguidos || b.veces / b.n - a.veces / a.n || a.e.equipo.localeCompare(b.e.equipo));
   return html`
-    ${titulo("Rachas", contar(lista.length, "racha", "rachas"))}
+    ${pestanasRachas("rachas")}
     <div class="filtros">
       ${menu("rachas-tipo", "Racha", [html`<option value="">Todas</option>`, grupos(RACHAS, tipo)])}
       ${menu("rachas-liga", "Liga", opciones(LIGAS_FILTRO, liga))}
       ${menu("rachas-minimo", "Seguidos", opciones(Array.from({ length: 14 }, (_, i) => [i + 2, `${i + 2} o más`]), minimo))}
       ${botones("segmento", "rachas-vista", "Partidos que cuentan", VISTAS, vista)}
     </div>
+    ${rotulo("Rachas en curso", contar(lista.length, "racha", "rachas"))}
     ${lista.length ? larga("mas-rachas", lista.map(r => filaRacha(d, r, vista)), 50)
       : vacio("Ningún equipo tiene una racha así.", "Baja el mínimo de partidos seguidos o cambia los filtros.")}`;
 }
 
-export function equipo(d, e, tipo, vista, { parteEquipo, graficas }) {
+export function equipo(d, e, tipo, vista, { parteEquipo, graficas, ordenJugadores }) {
   const jugados = e.ultimos.filter(fila => vista === "todos" || fila[2] === vista);
   const { n, veces, seguidos: racha } = rachaDe(e[vista], tipo);
   const { texto, x } = proximoDe(d, e, tipo, vista);
@@ -278,13 +287,14 @@ export function equipo(d, e, tipo, vista, { parteEquipo, graficas }) {
           <td>${favor}-${contra}</td><td>${mitad}</td><td>${corners}</td><td>${amarillas}</td></tr>`;
       })}</tbody></table>
       <p class="nota">Goles del equipo primero. 1.ª son los goles de la primera mitad; corners y amarillas suman los dos equipos.</p>`],
+      ["jugadores", "Jugadores", jugadoresDe(d, [{ liga: e.liga, equipo: e.equipo, lado: "uno" }], ordenJugadores, parteEquipo === "jugadores", "parte-equipo")],
     ], parteEquipo)
     : html`<p class="nota">Todavía no ha jugado partidos así esta temporada.</p>`}`;
 }
 
 // Con quién se compara de entrada: su próximo rival o, si no hay, el último.
 function rival(d, { liga, equipo, ultimos }) {
-  const p = d.proximos.find(x => x.liga === liga && [x.local, x.visita].includes(equipo));
+  const p = d.porJugar.find(x => x.liga === liga && [x.local, x.visita].includes(equipo));
   return p ? (p.local === equipo ? p.visita : p.local) : ultimos.at(-1)[1];
 }
 

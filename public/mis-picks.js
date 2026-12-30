@@ -1,14 +1,10 @@
 // La pantalla de tus picks y el cuadro para guardar o cambiar uno.
 import { acumulado, ganado } from "./graficas.js";
 import { acerto, balance, clavePick, ganancia, porMercado, terminados } from "./picks.js";
-import { cifra, contar, idDe, ir, larga, medidor, nombre, pocosDatos, rotulo, tira, vacio } from "./piezas.js";
+import { cifra, contar, hermanas, idDe, ir, larga, medidor, nombre, pocosDatos, rotulo, tira, vacio } from "./piezas.js";
 import { conSigno, cuando, cuotaJusta, fecha, html, nombreMercado, pct } from "./textos.js";
 
-export const pestanasPicks = abierta => {
-  const pestanas = [["picks", "Mis picks"], ["aciertos", "Aciertos"]];
-  return html`<h1 class="oculto">${pestanas.find(([k]) => k === abierta)[1]}</h1>
-    <div class="dias">${pestanas.map(([k, texto]) => html`<a href="${ir(k)}"${k === abierta && html` aria-current="page"`}>${texto}</a>`)}</div>`;
-};
+export const pestanasPicks = abierta => hermanas([["picks", "Mis picks"], ["aciertos", "Aciertos"]], abierta);
 
 // "Gana el local" con sus equipos: "Gana Arsenal".
 const mercadoConEquipos = (d, x) => nombreMercado(x.mercado).replace(/(el |la )?(local|visita)/gi, (...[, , lado]) => nombre(d, x[lado.toLowerCase()]));

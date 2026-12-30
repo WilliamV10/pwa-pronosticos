@@ -1,6 +1,6 @@
 # Pronósticos de fútbol
 
-PWA de uso personal con probabilidades de partidos, escenarios, rachas y picks de once ligas. GitHub Actions baja los datos de [football-data.co.uk](https://www.football-data.co.uk/data.php) cada 12 horas, calcula los pronósticos y publica la app en GitHub Pages. El diseño completo está en [guia-pwa-pronosticos.md](guia-pwa-pronosticos.md).
+PWA de uso personal con probabilidades de partidos, escenarios, rachas y picks de once ligas. GitHub Actions baja los datos de [football-data.co.uk](https://www.football-data.co.uk/data.php) cada 12 horas, calcula los pronósticos y publica la app en GitHub Pages. Los partidos de los próximos días y los tiros de cada jugador vienen de ESPN. El diseño completo está en [guia-pwa-pronosticos.md](guia-pwa-pronosticos.md).
 
 La fuente permite uso privado y no comercial. La página es pública para quien tenga el enlace, pero pide a los buscadores que no la muestren.
 
@@ -14,7 +14,13 @@ La tarea guarda `public/datos/historial.json` con sus propios commits, así que 
 
 ## Cuándo se actualiza
 
-A las 10:17 a. m. y 10:17 p. m. de El Salvador. Los martes y viernes, que es cuando salen los partidos nuevos, también hacia el mediodía.
+A las 10:17 a. m. y 10:17 p. m. de El Salvador. Los martes y viernes, que es cuando football-data.co.uk publica sus cuotas nuevas, también hacia el mediodía.
+
+Cada vez trae los partidos de hoy y de los tres días que siguen, con una petición a ESPN por día. Si ESPN no responde, la tarea sigue con los que tenga football-data.co.uk y deja un aviso en Actions. Si un partido está en los dos, valen las cuotas de football-data.co.uk y la hora de ESPN.
+
+Algunos partidos salen antes de tener cuotas. Esos se ven sin porcentajes, con un enlace para comparar a los equipos, y se completan solos en una actualización posterior.
+
+Un partido deja de salir en la lista dos horas después de empezar, aunque los datos no se hayan actualizado.
 
 GitHub a veces atrasa varias horas las tareas programadas o se las salta. Por eso hay otras corridas de respaldo: el trabajo `revisar` mira qué tan viejos son los datos publicados y las deja seguir solo si hacen falta. En la pestaña Actions salen como completadas, con `publicar` omitido.
 
@@ -43,6 +49,8 @@ py -m http.server 8000 -d public
 | `public/graficas.js` | Las gráficas y sus controles, en HTML, CSS y SVG, sin librerías |
 | `public/globo.js` | El globo que sale al tocar o señalar una marca de una gráfica |
 | `public/modelo.js` | Lo que da la app para cualquier línea; repite las fórmulas del motor |
+| `public/jugadores.js` | Los jugadores de un equipo, el buscador y la página de cada uno |
+| `public/espn.js` | Lo que el teléfono le pide a ESPN y lo que guarda para no volver a pedirlo |
 | `public/piezas.js` | Piezas de HTML que comparten las pantallas y las gráficas |
 | `public/formulario.js` | Crear y editar escenarios |
 | `public/escenarios.js` | Reglas de los escenarios y su historial |
@@ -92,11 +100,29 @@ Todo esto vive solo en el navegador donde lo guardaste. Si borras los datos de C
 
 ## Escudos
 
-Se piden a los servidores de imágenes de ESPN la primera vez que se ven y quedan guardados en el teléfono. Es lo único que la app pide fuera de su página.
+Se piden a los servidores de imágenes de ESPN la primera vez que se ven y quedan guardados en el teléfono. Eso y los datos de los jugadores es lo único que la app pide fuera de su página.
 
 No es un servicio oficial: si un día deja de responder, salen las iniciales, como antes. Los escudos son marcas de cada club, así que no están copiados en el repositorio.
 
 Para agregar uno, busca al equipo en espn.com, toma el número de su dirección y ponlo en `escudos.json` con el nombre que usa el CSV: `"Arsenal": "500-dark/359"`. Si esa versión no existe, usa `500/359`.
+
+## Jugadores
+
+Los tiros y los tiros a puerta de cada jugador están en tres lugares: la pestaña **Jugadores** de un partido o de un equipo, y el buscador en **Rachas → Jugadores**. Al tocar a uno salen sus gráficas, con filtros por sede, torneo y cantidad de partidos.
+
+Se piden a ESPN desde el teléfono y solo al abrir esas pantallas:
+
+| Qué | Peticiones | Se guarda |
+|---|---|---|
+| Los jugadores de un equipo | 1 | 6 horas |
+| El historial de un jugador, con liga, copas y selección | 1 por temporada; la pasada, solo si hace falta | 3 horas; la pasada, 30 días |
+| Si jugó un partido que sale todo en cero | 1 por partido, una sola vez | Con su historial |
+| Una búsqueda | 1 | 24 horas |
+
+- **Partidos en la banca:** ESPN los pone en el historial con todo en cero. La app comprueba cada uno y no los cuenta.
+- **Minutos:** ESPN no los da en el historial, así que entrar de cambio cuenta como un partido.
+- **No es un pronóstico:** son cuentas de lo que ya pasó. El motor no usa datos de jugadores.
+- **No es un servicio oficial:** si deja de responder, esas pantallas lo avisan y el resto de la app sigue igual.
 
 ## Gráficas
 
@@ -112,6 +138,7 @@ Las dos temporadas anteriores van en un archivo por liga, `anteriores-E0.json` y
 | Cómo vienen | Media de 5 partidos (de 10 si se ven más de 30), del dato elegido y de puntos: si suben o bajan |
 | Frente a su liga | En qué puesto está cada equipo en diez datos |
 | Cara a cara | Los cruces de liga de las últimas tres temporadas |
+| Últimos partidos y Entre ellos (en Resumen) | Los cinco más recientes de cada equipo y sus últimos cruces, si hay |
 | Tablero de marcadores (en Resumen) | Probabilidad de cada marcador, con el color de quien gana |
 | Dicho contra cumplido (en Aciertos) | Si los porcentajes de la app se cumplen, con el margen que explica el azar |
 | Cómo fue cambiando (en cada escenario y en tus picks) | Lo que se dio y lo que decía la app, partido a partido |

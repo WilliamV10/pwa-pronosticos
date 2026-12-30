@@ -36,8 +36,8 @@ function rachasRaras(d, partidos) {
 }
 
 export function resumen(d) {
-  const primero = new Date(d.proximos[0].inicio), delDia = d.proximos.filter(p => new Date(p.inicio).toDateString() === primero.toDateString());
-  const favoritos = d.proximos.filter(p => esFavorito(d, p));
+  const primero = new Date(d.proximos[0].inicio), esEseDia = p => new Date(p.inicio).toDateString() === primero.toDateString();
+  const delDia = d.proximos.filter(esEseDia), favoritos = d.porJugar.filter(p => esFavorito(d, p));
   const picks = d.picks.filter(x => new Date(x.inicio) > d.ahora).sort((a, b) => a.inicio.localeCompare(b.inicio));
   const escenarios = [...d.propios, ...d.escenarios].map(e => [e, delDia.filter(p => cumple(p, e))]).filter(([, x]) => x.length);
   const probables = masProbables(delDia), rachas = rachasRaras(d, delDia);
@@ -47,7 +47,7 @@ export function resumen(d) {
     ${!d.favoritos.size && html`<p class="nota invita">Elige tus equipos y sus partidos saldrán aquí primero.
       <button type="button" class="enlace-texto" data-accion="elegir-favoritos">Elegir favoritos</button></p>`}
     ${picks.length > 0 && html`<section>${rotulo("Tus picks por jugarse", verTodo("Ver todos", "picks"))}<ul class="lista doble">${picks.map(x => filaPick(d, x))}</ul></section>`}
-    <section>${rotulo(dia(primero), contar(delDia.length, "partido", "partidos"))}</section>
+    <section>${rotulo(dia(primero), contar(d.porJugar.filter(esEseDia).length, "partido", "partidos"))}</section>
     <div class="columnas">
       <section>${rotulo("Lo más probable", verTodo("Ver ranking", "ranking"))}
         <ol class="lista">${probables.map(({ p, mercado, x }) => puesto(d, p, x,

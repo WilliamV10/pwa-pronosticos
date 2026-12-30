@@ -1,7 +1,7 @@
 const CACHE = "app-v1", ESCUDOS = "escudos-v1";
 // Lo que se guarda al instalar. Si falta uno de estos archivos, el service worker no se instala.
 const APP = [
-  "./", "app.js", "pantallas.js", "resumen.js", "mis-picks.js", "picks.js", "guardado.js", "piezas.js", "graficas.js", "globo.js", "modelo.js",
+  "./", "app.js", "pantallas.js", "resumen.js", "mis-picks.js", "picks.js", "guardado.js", "piezas.js", "graficas.js", "espn.js", "jugadores.js", "globo.js", "modelo.js",
   "formulario.js", "escenarios.js", "rachas.js", "textos.js", "estilos.css",
   "fuentes/archivo.woff2", "fuentes/plex-mono-400.woff2", "fuentes/plex-mono-600.woff2",
   "escenarios.json", "equipos.json", "escudos.json", "manifest.webmanifest", "iconos/icono-192.png",
